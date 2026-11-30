@@ -1,6 +1,6 @@
 {
-    "last_update": "2026-11-28 00:42:32",
-    "count": 3,
+    "last_update": "2026-11-30 20:46:31",
+    "count": 7,
     "data": [
         {
             "ticker": "PRSC",
@@ -79,8 +79,8 @@
             }
         },
         {
-            "ticker": "CFAC",
-            "nom_societe": "CFAC",
+            "ticker": "CIEC",
+            "nom_societe": "CIEC",
             "presentation": null,
             "cours_bas_1mois": null,
             "cours_bas_1mois_str": null,
@@ -88,7 +88,7 @@
             "cours_haut_1mois_str": null,
             "haut_52sem": null,
             "bas_52sem": null,
-            "url": "https://pro.sikafinance.com/fiche/CFAC.ci",
+            "url": "https://pro.sikafinance.com/fiche/CIEC.ci",
             "nombre_titres": null,
             "capitalisation_mxof": null,
             "beta_1an": null,
@@ -102,10 +102,10 @@
             "consensus_reco": null,
             "objectif_cours": null,
             "potentiel_pct": null,
-            "resultat_net_annuel": 8416.0,
-            "capitaux_propres": 26398.0,
-            "dette_nette_annuelle": -10800.0,
-            "chiffre_affaires_annuel": 180545.0,
+            "resultat_net_annuel": 13127.0,
+            "capitaux_propres": 35962.0,
+            "dette_nette_annuelle": 32117.0,
+            "chiffre_affaires_annuel": 302320.0,
             "finances": {
                 "annees": [
                     2023,
@@ -113,50 +113,50 @@
                     2025
                 ],
                 "chiffre_affaires": {
-                    "2023": 180162.0,
-                    "2024": 158313.0,
-                    "2025": 180545.0
+                    "2023": 257218.0,
+                    "2024": 263294.0,
+                    "2025": 302320.0
                 },
                 "ebit": {
-                    "2023": 11109.0,
-                    "2024": 7847.0,
-                    "2025": 12224.0
+                    "2023": 16460.0,
+                    "2024": 16591.0,
+                    "2025": 22381.0
                 },
                 "ebitda": {
-                    "2023": null,
-                    "2024": 8067.0,
-                    "2025": 13748.0
+                    "2023": 29083.0,
+                    "2024": 18078.0,
+                    "2025": 37161.0
                 },
                 "charges_exploitation": {
-                    "2023": 169052.0,
-                    "2024": 148939.0,
-                    "2025": 168321.0
+                    "2023": 240758.0,
+                    "2024": 233120.0,
+                    "2025": 279939.0
                 },
                 "resultat_net": {
-                    "2023": 6399.0,
-                    "2024": 4693.0,
-                    "2025": 8416.0
+                    "2023": 10633.0,
+                    "2024": 10101.0,
+                    "2025": 13127.0
                 },
                 "capitaux_propres": {
-                    "2023": null,
-                    "2024": 19453.0,
-                    "2025": 26398.0
+                    "2023": 40227.0,
+                    "2024": 32915.0,
+                    "2025": 35962.0
                 },
                 "dette_nette": {
-                    "2023": null,
-                    "2024": 624.0,
-                    "2025": -10800.0
+                    "2023": 36222.0,
+                    "2024": 31654.0,
+                    "2025": 32117.0
                 },
                 "tresorerie": {
-                    "2023": null,
-                    "2024": -624.0,
-                    "2025": 10801.0
+                    "2023": 21444.0,
+                    "2024": 27398.0,
+                    "2025": 32189.0
                 }
             }
         },
         {
-            "ticker": "SPHC",
-            "nom_societe": "SPHC",
+            "ticker": "ABJC",
+            "nom_societe": "ABJC",
             "presentation": null,
             "cours_bas_1mois": null,
             "cours_bas_1mois_str": null,
@@ -164,7 +164,7 @@
             "cours_haut_1mois_str": null,
             "haut_52sem": null,
             "bas_52sem": null,
-            "url": "https://pro.sikafinance.com/fiche/SPHC.ci",
+            "url": "https://pro.sikafinance.com/fiche/ABJC.ci",
             "nombre_titres": null,
             "capitalisation_mxof": null,
             "beta_1an": null,
@@ -178,10 +178,10 @@
             "consensus_reco": null,
             "objectif_cours": null,
             "potentiel_pct": null,
-            "resultat_net_annuel": 24972.0,
-            "capitaux_propres": 137937.0,
-            "dette_nette_annuelle": 51012.0,
-            "chiffre_affaires_annuel": 340831.0,
+            "resultat_net_annuel": 1351.0,
+            "capitaux_propres": 5159.0,
+            "dette_nette_annuelle": -3969.0,
+            "chiffre_affaires_annuel": 13298.0,
             "finances": {
                 "annees": [
                     2023,
@@ -189,44 +189,348 @@
                     2025
                 ],
                 "chiffre_affaires": {
-                    "2023": 206469.0,
-                    "2024": 279438.0,
-                    "2025": 340831.0
+                    "2023": 11254.0,
+                    "2024": 12467.0,
+                    "2025": 13298.0
                 },
                 "ebit": {
-                    "2023": 7351.0,
-                    "2024": 29446.0,
-                    "2025": 38134.0
+                    "2023": 1867.0,
+                    "2024": 2100.0,
+                    "2025": 2178.0
                 },
                 "ebitda": {
-                    "2023": 15744.0,
-                    "2024": 39585.0,
-                    "2025": 49672.0
+                    "2023": 2557.0,
+                    "2024": 2227.0,
+                    "2025": 2375.0
                 },
                 "charges_exploitation": {
-                    "2023": 199118.0,
-                    "2024": 239339.0,
-                    "2025": 291159.0
+                    "2023": 9388.0,
+                    "2024": 10164.0,
+                    "2025": 10923.0
                 },
                 "resultat_net": {
-                    "2023": 3635.0,
-                    "2024": 18790.0,
-                    "2025": 24972.0
+                    "2023": 1335.0,
+                    "2024": 1519.0,
+                    "2025": 1351.0
                 },
                 "capitaux_propres": {
-                    "2023": 105420.0,
-                    "2024": 122370.0,
-                    "2025": 137937.0
+                    "2023": 4789.0,
+                    "2024": 3808.0,
+                    "2025": 5159.0
                 },
                 "dette_nette": {
-                    "2023": 47111.0,
-                    "2024": 55890.0,
-                    "2025": 51012.0
+                    "2023": 55654.0,
+                    "2024": -3349.0,
+                    "2025": -3969.0
                 },
                 "tresorerie": {
-                    "2023": -227560.0,
-                    "2024": -25305.0,
-                    "2025": -15413.0
+                    "2023": 7677.0,
+                    "2024": 3427.0,
+                    "2025": 4035.0
+                }
+            }
+        },
+        {
+            "ticker": "STAC",
+            "nom_societe": "STAC",
+            "presentation": null,
+            "cours_bas_1mois": null,
+            "cours_bas_1mois_str": null,
+            "cours_haut_1mois": null,
+            "cours_haut_1mois_str": null,
+            "haut_52sem": null,
+            "bas_52sem": null,
+            "url": "https://pro.sikafinance.com/fiche/STAC.ci",
+            "nombre_titres": null,
+            "capitalisation_mxof": null,
+            "beta_1an": null,
+            "rsi_14": null,
+            "mm_20": null,
+            "mm_50": null,
+            "mm_200": null,
+            "perf_ytd_pct": null,
+            "perf_1an_pct": null,
+            "consensus_note": null,
+            "consensus_reco": null,
+            "objectif_cours": null,
+            "potentiel_pct": null,
+            "resultat_net_annuel": -97.0,
+            "capitaux_propres": 357.0,
+            "dette_nette_annuelle": -867.0,
+            "chiffre_affaires_annuel": 3878.0,
+            "finances": {
+                "annees": [
+                    2023,
+                    2024,
+                    2025
+                ],
+                "chiffre_affaires": {
+                    "2023": 9264.0,
+                    "2024": 1793.0,
+                    "2025": 3878.0
+                },
+                "ebit": {
+                    "2023": -1136.0,
+                    "2024": -1008.0,
+                    "2025": -772.0
+                },
+                "ebitda": {
+                    "2023": null,
+                    "2024": -1776.0,
+                    "2025": -650.0
+                },
+                "charges_exploitation": {
+                    "2023": 10401.0,
+                    "2024": 3569.0,
+                    "2025": null
+                },
+                "resultat_net": {
+                    "2023": -1118.0,
+                    "2024": -348.0,
+                    "2025": -97.0
+                },
+                "capitaux_propres": {
+                    "2023": 802.0,
+                    "2024": 453.0,
+                    "2025": 357.0
+                },
+                "dette_nette": {
+                    "2023": -2211.0,
+                    "2024": -3267.0,
+                    "2025": -867.0
+                },
+                "tresorerie": {
+                    "2023": 3475.0,
+                    "2024": 3679.0,
+                    "2025": 1330.0
+                }
+            }
+        },
+        {
+            "ticker": "FTSC",
+            "nom_societe": "FTSC",
+            "presentation": null,
+            "cours_bas_1mois": null,
+            "cours_bas_1mois_str": null,
+            "cours_haut_1mois": null,
+            "cours_haut_1mois_str": null,
+            "haut_52sem": null,
+            "bas_52sem": null,
+            "url": "https://pro.sikafinance.com/fiche/FTSC.ci",
+            "nombre_titres": null,
+            "capitalisation_mxof": null,
+            "beta_1an": null,
+            "rsi_14": null,
+            "mm_20": null,
+            "mm_50": null,
+            "mm_200": null,
+            "perf_ytd_pct": null,
+            "perf_1an_pct": null,
+            "consensus_note": null,
+            "consensus_reco": null,
+            "objectif_cours": null,
+            "potentiel_pct": null,
+            "resultat_net_annuel": 466.0,
+            "capitaux_propres": 15703.0,
+            "dette_nette_annuelle": 15315.0,
+            "chiffre_affaires_annuel": 32109.0,
+            "finances": {
+                "annees": [
+                    2023,
+                    2024,
+                    2025
+                ],
+                "chiffre_affaires": {
+                    "2023": 38215.0,
+                    "2024": 30695.0,
+                    "2025": 32109.0
+                },
+                "ebit": {
+                    "2023": 1601.0,
+                    "2024": -882.0,
+                    "2025": 275.0
+                },
+                "ebitda": {
+                    "2023": 2969.0,
+                    "2024": 473.0,
+                    "2025": 1501.0
+                },
+                "charges_exploitation": {
+                    "2023": 36614.0,
+                    "2024": 30221.0,
+                    "2025": 31834.0
+                },
+                "resultat_net": {
+                    "2023": 3076.0,
+                    "2024": 18595.0,
+                    "2025": 466.0
+                },
+                "capitaux_propres": {
+                    "2023": 26904.0,
+                    "2024": 24837.0,
+                    "2025": 15703.0
+                },
+                "dette_nette": {
+                    "2023": 14729.0,
+                    "2024": -15300.0,
+                    "2025": 15315.0
+                },
+                "tresorerie": {
+                    "2023": -10528.0,
+                    "2024": 18831.0,
+                    "2025": -11517.0
+                }
+            }
+        },
+        {
+            "ticker": "ONTBF",
+            "nom_societe": "ONTBF",
+            "presentation": null,
+            "cours_bas_1mois": null,
+            "cours_bas_1mois_str": null,
+            "cours_haut_1mois": null,
+            "cours_haut_1mois_str": null,
+            "haut_52sem": null,
+            "bas_52sem": null,
+            "url": "https://pro.sikafinance.com/fiche/ONTBF.bf",
+            "nombre_titres": null,
+            "capitalisation_mxof": null,
+            "beta_1an": null,
+            "rsi_14": null,
+            "mm_20": null,
+            "mm_50": null,
+            "mm_200": null,
+            "perf_ytd_pct": null,
+            "perf_1an_pct": null,
+            "consensus_note": null,
+            "consensus_reco": null,
+            "objectif_cours": null,
+            "potentiel_pct": null,
+            "resultat_net_annuel": 15887.0,
+            "capitaux_propres": 57542.0,
+            "dette_nette_annuelle": 47147.0,
+            "chiffre_affaires_annuel": 146177.0,
+            "finances": {
+                "annees": [
+                    2023,
+                    2024,
+                    2025
+                ],
+                "chiffre_affaires": {
+                    "2023": 139154.0,
+                    "2024": 141841.0,
+                    "2025": 146177.0
+                },
+                "ebit": {
+                    "2023": 33312.0,
+                    "2024": 33565.0,
+                    "2025": 25665.0
+                },
+                "ebitda": {
+                    "2023": 67126.0,
+                    "2024": 33297.0,
+                    "2025": 56731.0
+                },
+                "charges_exploitation": {
+                    "2023": 105842.0,
+                    "2024": 77621.0,
+                    "2025": 120511.0
+                },
+                "resultat_net": {
+                    "2023": 21129.0,
+                    "2024": 21471.0,
+                    "2025": 15887.0
+                },
+                "capitaux_propres": {
+                    "2023": 61929.0,
+                    "2024": 62561.0,
+                    "2025": 57542.0
+                },
+                "dette_nette": {
+                    "2023": 50166.0,
+                    "2024": 49503.0,
+                    "2025": 47147.0
+                },
+                "tresorerie": {
+                    "2023": 5536.0,
+                    "2024": 6057.0,
+                    "2025": 10649.0
+                }
+            }
+        },
+        {
+            "ticker": "SOGC",
+            "nom_societe": "SOGC",
+            "presentation": null,
+            "cours_bas_1mois": null,
+            "cours_bas_1mois_str": null,
+            "cours_haut_1mois": null,
+            "cours_haut_1mois_str": null,
+            "haut_52sem": null,
+            "bas_52sem": null,
+            "url": "https://pro.sikafinance.com/fiche/SOGC.ci",
+            "nombre_titres": null,
+            "capitalisation_mxof": null,
+            "beta_1an": null,
+            "rsi_14": null,
+            "mm_20": null,
+            "mm_50": null,
+            "mm_200": null,
+            "perf_ytd_pct": null,
+            "perf_1an_pct": null,
+            "consensus_note": null,
+            "consensus_reco": null,
+            "objectif_cours": null,
+            "potentiel_pct": null,
+            "resultat_net_annuel": 12493.0,
+            "capitaux_propres": 68430.0,
+            "dette_nette_annuelle": -4566.0,
+            "chiffre_affaires_annuel": 98618.0,
+            "finances": {
+                "annees": [
+                    2023,
+                    2024,
+                    2025
+                ],
+                "chiffre_affaires": {
+                    "2023": 73036.0,
+                    "2024": 89415.0,
+                    "2025": 98618.0
+                },
+                "ebit": {
+                    "2023": 7678.0,
+                    "2024": 18383.0,
+                    "2025": 17061.0
+                },
+                "ebitda": {
+                    "2023": 15831.0,
+                    "2024": 24975.0,
+                    "2025": 23541.0
+                },
+                "charges_exploitation": {
+                    "2023": 45275.0,
+                    "2024": 64441.0,
+                    "2025": 75077.0
+                },
+                "resultat_net": {
+                    "2023": 5270.0,
+                    "2024": 13111.0,
+                    "2025": 12493.0
+                },
+                "capitaux_propres": {
+                    "2023": 60755.0,
+                    "2024": 68899.0,
+                    "2025": 68430.0
+                },
+                "dette_nette": {
+                    "2023": 2658.0,
+                    "2024": -1433.0,
+                    "2025": -4566.0
+                },
+                "tresorerie": {
+                    "2023": 2544.0,
+                    "2024": 1442.0,
+                    "2025": 4575.0
                 }
             }
         }
