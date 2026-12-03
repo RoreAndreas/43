@@ -536,7 +536,8 @@ for k in COMP:
     CI.line(kk + '_vnc', lab + ' : valeur nette comptable — solde', SMU, series='=[%s_gb]-[%s_am]' % (kk, kk), opening=0,
             code='=[%s_post|E]' % kk, codes=['AE', 'AF', 'AG', 'AH', 'AJ', 'AK', 'AL', 'AM', 'AN', 'AP', 'AR', 'AS'])
     if not lease:
-        CI.line(kk + '_sub', lab + ' : subventions cumulées affectées', SMU, series='=[%s_sub|p]+[sub_in]*([sub_k|E]=%s)' % (kk, k), opening=0)
+        CI.line(kk + '_sub', lab + ' : subventions cumulées affectées (colonne E : n° du composant)', SMU, const=k,
+                series='=[%s_sub|p]+[sub_in]*([sub_k|E]=[%s_sub|E])' % (kk, kk), opening=0)
         CI.line(kk + '_rep', lab + ' : reprise de subvention d\'investissement (compte 799)', SMU,
                 series='=IF([%s_gb]>0,[%s_dot]*MIN(1,[%s_sub]/[%s_gb]),0)' % (kk, kk, kk, kk), code='TJ', total=True,
                 comment='Dotation × subvention / valeur d\'entrée (SYSCOHADA révisé, subventions d\'investissement).')
@@ -1367,7 +1368,7 @@ ws['F8'].font = FONT_B
 for key, tol, j in CHECKS:
     r = CK.rows[key]
     rng = ('J%d:T%d' if j else 'K%d:T%d') % (r, r)
-    ws['E%d' % r] = '=IF(SUMPRODUCT(ABS(%s))>%s,SUMPRODUCT(ABS(%s)),0)' % (rng, tol, rng)
+    ws['E%d' % r] = '=IF(SUMPRODUCT(ABS(%s))>$F$%d,SUMPRODUCT(ABS(%s)),0)' % (rng, r, rng)
     ws['E%d' % r].number_format = FMT['num']
     ws['F%d' % r] = tol
     ws.conditional_formatting.add('E%d' % r, CellIsRule(operator='notEqual', formula=['0'], fill=PatternFill('solid', fgColor='FF9999')))
