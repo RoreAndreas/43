@@ -75,12 +75,39 @@
     document.body.appendChild(t);
     setTimeout(() => t.remove(), 3200);
   }
-  function telecharger(octets, nom, type) {
+  // Dans un cadre isolé (aperçu hébergé), les téléchargements passent par la plateforme.
+  let capTelech = null;
+  try { if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then((d) => { capTelech = d; }).catch(() => {}); } catch (e) { /* hors plateforme */ }
+  async function telecharger(octets, nom, type) {
+    if (capTelech) {
+      try { await capTelech.save({ filename: nom, data: new Blob([octets], { type }) }); return true; }
+      catch (err) { toast(err && err.code === 'declined' ? 'Téléchargement annulé.' : 'Téléchargement impossible ici (' + ((err && (err.code || err.message)) || 'erreur') + ').'); return false; }
+    }
     const url = URL.createObjectURL(new Blob([octets], { type }));
     const a = document.createElement('a');
     a.href = url; a.download = nom;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
+    return true;
+  }
+
+  /* Boîte de dialogue intégrée (confirm et prompt sont bloqués dans un cadre isolé). */
+  function demander(message, o = {}) {
+    return new Promise((ok) => {
+      const fond = document.createElement('div');
+      fond.className = 'dialogue';
+      fond.innerHTML = '<div class="dialogue-boite" role="dialog" aria-modal="true"><p>' + esc(message) + '</p>' +
+        (o.valeur !== undefined ? '<input type="text" inputmode="decimal" class="dialogue-champ" value="' + esc(o.valeur) + '">' : '') +
+        '<div class="boutons"><button type="button" class="bouton" data-r="non">Annuler</button><button type="button" class="bouton is-plein" data-r="oui">' + esc(o.ok || 'Confirmer') + '</button></div></div>';
+      document.body.appendChild(fond);
+      const champ = fond.querySelector('.dialogue-champ');
+      const fin = (r) => { fond.remove(); document.removeEventListener('keydown', clavier, true); ok(r ? (champ ? champ.value : true) : (champ ? null : false)); };
+      const clavier = (e) => { if (e.key === 'Escape') { e.stopPropagation(); fin(false); } else if (e.key === 'Enter') { e.preventDefault(); fin(true); } };
+      document.addEventListener('keydown', clavier, true);
+      fond.addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (b) fin(b.dataset.r === 'oui'); else if (e.target === fond) fin(false); });
+      (champ || fond.querySelector('[data-r="oui"]')).focus();
+      if (champ) champ.select();
+    });
   }
   const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -134,7 +161,7 @@
     const c = 'cadrage.';
     return (H._demo ? '<div class="bandeau">Jeu de démonstration chargé : <b>toutes les données sont fictives</b>. Videz le modèle avant de saisir un cas réel.</div>' : '') +
       carte('Cadrage · questions du prompt maître (§3.1)',
-        '<p class="note">Une réponse par question. Elles orientent le modèle et sont sauvegardées avec les hypothèses (.json) ; elles n\'entrent ni dans le calcul ni dans l\'export Excel.</p><div class="grid-2">' +
+        '<p class="note">Une réponse par question. Elles orientent le modèle, n\'entrent pas dans le calcul et sont écrites dans l\'onglet Journal (section 6) de l\'Excel exporté.</p><div class="grid-2">' +
         champ(c + 'finalite', '1. Finalité du modèle', { k: 'zone', ph: 'Budget interne, dossier bancaire, levée de fonds, évaluation…' }) +
         champ(c + 'secteur', '2. Secteur et inducteurs d\'activité', { k: 'zone', ph: 'Volumes × prix, capacité, abonnés…' }) +
         champ(c + 'pays', '3. Pays (fiscalité, TVA)', { k: 'zone', ph: 'Pays de l\'espace OHADA' }) +
@@ -519,7 +546,7 @@
     if (t.dataset.k === 'bool') { ecrirePath(t.dataset.p, t.checked ? 1 : 0); recalculer(true); return; }
     if (/^temps\.(year0|horizon)$/.test(t.dataset.p || '') || /\.(name|vunit)$/.test(t.dataset.p || '') || t.dataset.p === 'gen.unit') recalculer(true);
   });
-  main.addEventListener('click', (e) => {
+  main.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-action],[data-etat]');
     if (!b) return;
     if (b.dataset.etat) { UI.etat = b.dataset.etat; rendreConstruire(); return; }
@@ -534,7 +561,7 @@
       const arr = lirePath(p);
       const i0 = arr.findIndex((x) => x !== null && x !== '');
       if (i0 < 0) return toast('Saisissez d\'abord la valeur de départ.');
-      const g = lireSaisie(window.prompt('Croissance annuelle en % (ex. 5 ou -2,5) :', '5') || '', 'pct');
+      const g = lireSaisie((await demander('Croissance annuelle en % (ex. 5 ou -2,5) :', { valeur: '5', ok: 'Appliquer' })) || '', 'pct');
       if (g === null || g === undefined) return;
       for (let i = i0 + 1; i < arr.length; i++) arr[i] = arr[i - 1] * (1 + g);
       recalculer(true);
@@ -549,7 +576,7 @@
       H.hist.bal.splice(+b.dataset.i, 1);
       recalculer(true);
     } else if (a === 'viderBalance') {
-      if (H.hist.bal.length && !window.confirm('Vider les ' + H.hist.bal.length + ' lignes de la balance ?')) return;
+      if (H.hist.bal.length && !(await demander('Vider les ' + H.hist.bal.length + ' lignes de la balance ?', { ok: 'Vider' }))) return;
       H.hist.bal = [];
       recalculer(true);
     } else if (a === 'coller') {
@@ -586,10 +613,10 @@
     const a = b.dataset.action;
     if (a === 'exporter') exporterModele();
     else if (a === 'demo') {
-      if (!window.confirm('Charger le jeu de démonstration ? Les hypothèses actuelles seront remplacées par des données fictives.')) return;
+      if (!(await demander('Charger le jeu de démonstration ? Les hypothèses actuelles seront remplacées par des données fictives.', { ok: 'Charger' }))) return;
       H = Mo.hypothesesDemo(); H._demo = true; recalculer(true); toast('Jeu de démonstration chargé (données fictives).');
     } else if (a === 'vider') {
-      if (!window.confirm('Vider toutes les hypothèses ?')) return;
+      if (!(await demander('Vider toutes les hypothèses ?', { ok: 'Vider' }))) return;
       H = Mo.hypothesesVierges(); recalculer(true);
     } else if (a === 'sauverJson') {
       telecharger(new TextEncoder().encode(JSON.stringify(H, null, 1)), 'hypotheses_' + nomFichier() + '.json', 'application/json');
@@ -616,7 +643,7 @@
         carteGabarit = JSON.parse($('#carteGabarit').textContent);
       }
       const o = await Gb.remplir(gabaritOctets, carteGabarit, H);
-      telecharger(o, 'Modele_SYSCOHADA_FAST_' + nomFichier() + '.xlsx', XLSX);
+      if (!(await telecharger(o, 'Modele_SYSCOHADA_FAST_' + nomFichier() + '.xlsx', XLSX))) return;
       toast(R.master === 0 ? 'Modèle exporté. Excel recalcule à l\'ouverture.' : 'Modèle exporté, mais le contrôle maître n\'est pas à zéro.');
     } catch (err) { toast('Export impossible : ' + err.message); console.error(err); }
   }
@@ -791,7 +818,7 @@
     const b = e.target.closest('[data-outil]');
     if (!b) return;
     UI.outil = b.dataset.outil;
-    history.replaceState(null, '', '#' + UI.outil);
+    try { history.replaceState(null, '', '#' + UI.outil); } catch (err) { /* cadre isolé */ }
     rendre();
   });
   $('#sousVues').addEventListener('click', (e) => {

@@ -70,6 +70,13 @@
       const r = ref('Scénarios', 'sc_' + k);
       ['K', 'L', 'M'].forEach((col, i) => out.push(['Scénarios', col + r, H.scen.sc[k][i]]));
     }
+    // Journal, section 6 : réponses au cadrage (texte libre, une ligne par question)
+    const J = inp.Journal || {};
+    for (const [k, e] of Object.entries(J)) {
+      if (!/^cad_/.test(k)) continue;
+      const rep = String((H.cadrage && H.cadrage[k.slice(4)]) || '').trim().replace(/\s*\n\s*/g, ' · ');
+      out.push(['Journal', 'D' + e.row, e.label + ' : ' + (rep || 'à renseigner')]);
+    }
     return out;
   }
 

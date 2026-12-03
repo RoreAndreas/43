@@ -17,6 +17,7 @@ Tout se calcule et se lit dans le navigateur : aucune donnée n'est envoyée à 
 - **Exporter le modèle Excel** remplit les cellules d'input du gabarit FAST embarqué. Les formules restent
   celles du modèle : Excel les recalcule à l'ouverture (24 onglets, 90 contrôles).
 - Les hypothèses sont conservées dans le stockage local du navigateur, et s'exportent ou se rechargent en `.json`.
+- Les réponses du Cadrage sont écrites dans l'onglet Journal (section 6) de l'Excel exporté.
 - Le jeu de démonstration est **fictif** et signalé comme tel. Aucun taux fiscal n'est proposé par défaut.
 
 **02 · Revoir un modèle (Mode B)**

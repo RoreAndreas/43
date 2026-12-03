@@ -1563,7 +1563,7 @@ JOURNAL = [
  ('E6 · FAST 2.02-04 (ingrédients juste au-dessus) : les états SYSCOHADA agrègent par SOMME.SI sur la colonne H des onglets de calcul, comme le prévoit l\'architecture de mapping.', 'v'),
  ('E7 · Les états, Ratios et Valorisation lisent directement les onglets de calcul et le Bilan (imports bleus) ; pas d\'onglet d\'import dédié.', 'v'),
  ('5. Points en suspens', None),
- ('P1 · Cadrage à fixer avant de renseigner les inputs : finalité, secteur, pays, devise, horizon, historique, financement, scénarios, indicateurs, contraintes d\'usage.', 'v'),
+ ('P1 · Cadrage à fixer avant de renseigner les inputs : réponses aux 10 questions en section 6.', 'v'),
  ('P2 · Renseigner et sourcer les paramètres fiscaux du pays (colonne I d\'Inp_Général).', 'v'),
 ]
 rr = 4
@@ -1573,6 +1573,20 @@ for t, kind in JOURNAL:
         ws['A%d' % rr].font = Font(bold=True, color='1F3864')
     else:
         ws['D%d' % rr] = t
+    rr += 1
+# Section 6 : réponses au cadrage (écrites par l'outil web modele43 à l'export)
+CADRAGE = [('finalite', '1. Finalité du modèle'), ('secteur', '2. Secteur et inducteurs d\'activité'), ('pays', '3. Pays (fiscalité, TVA)'),
+           ('devise', '4. Devise et flux en devises'), ('horizon_txt', '5. Horizon et périodicité'), ('historique', '6. Historique disponible'),
+           ('financement', '7. Structure de financement'), ('scenarios', '8. Scénarios et sensibilités'), ('indicateurs', '9. Indicateurs attendus'),
+           ('contraintes', '10. Usage et contraintes')]
+ws['A%d' % rr] = '6. Cadrage (réponses aux 10 questions du prompt maître)'
+ws['A%d' % rr].font = Font(bold=True, color='1F3864')
+rr += 1
+inputs_map['Journal'] = {}
+for k, lab in CADRAGE:
+    ws['D%d' % rr] = lab + ' : à renseigner'
+    ws['D%d' % rr].alignment = Alignment(wrap_text=True, vertical='top')
+    inputs_map['Journal']['cad_' + k] = {'row': rr, 'kind': 'text', 'label': lab}
     rr += 1
 ws.column_dimensions['D'].width = 160
 
