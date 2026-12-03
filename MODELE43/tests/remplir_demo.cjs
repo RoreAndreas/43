@@ -9,9 +9,11 @@ const Gb = require('../presentation/js/gabarit.js');
   const carte = JSON.parse(fs.readFileSync(carteP, 'utf8'));
   const gabarit = new Uint8Array(fs.readFileSync(gab));
   fs.mkdirSync(out, { recursive: true });
-  for (const sel of [1, 2, 3]) {
+  // cas 1 à 3 : scénarios base, bas, haut ; cas 4 : base avec l'activité 2 achetée en RE (autres achats)
+  for (const sel of [1, 2, 3, 4]) {
     const H = M.hypothesesDemo();
-    H.scen.sel = sel;
+    H.scen.sel = sel === 4 ? 1 : sel;
+    if (sel === 4) H.sect.act[1].buy = 'RE';
     const r = M.calculer(H);
     const o = await Gb.remplir(gabarit, carte, H);
     fs.writeFileSync(path.join(out, 'demo' + sel + '.xlsx'), o);

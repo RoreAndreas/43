@@ -7,8 +7,14 @@ Tout se calcule et se lit dans le navigateur : aucune donnée n'est envoyée à 
 
 **01 · Construire un modèle (Mode A du prompt maître)**
 
-- Saisie guidée en neuf vues : Cadrage (les 10 questions), Activité, Investissements, Financement,
-  Fiscalité, Historique (balance d'ouverture avec collage depuis Excel), Scénarios, États, Contrôles.
+- Cinq étapes, puis les résultats : Projet, Activité, Investissements, Financement, Ouverture, Résultats.
+  Les options rarement utiles sont repliées ; activités, composants et emprunts s'ajoutent à la demande.
+- **Modèles sectoriels** (Générique, Distribution, Énergie, Industrie). Un modèle fixe la structure et jamais les montants :
+  - libellés et postes SYSCOHADA des activités, dont « Autres achats » (RE) pour les combustibles ;
+  - composants d'investissement ;
+  - indicateurs du panneau de droite (marge commerciale, DSCR, valeur ajoutée…) ;
+  - aide au calcul des volumes : puissance × facteur de charge pour l'énergie, capacité × taux d'utilisation pour l'industrie.
+- Ouverture : projet nouveau (bilan vide) ou entreprise existante (balance d'ouverture collée depuis Excel).
 - Le moteur JavaScript (`presentation/js/moteur.js`) reproduit ligne à ligne le gabarit Excel :
   compte de résultat (TA à XI), bilan (AD à DZ), TFT (ZA à ZH), ratios, valorisation (FTDE, TRI).
   Les calculs se mettent à jour à chaque saisie.
@@ -17,7 +23,7 @@ Tout se calcule et se lit dans le navigateur : aucune donnée n'est envoyée à 
 - **Exporter le modèle Excel** remplit les cellules d'input du gabarit FAST embarqué. Les formules restent
   celles du modèle : Excel les recalcule à l'ouverture (24 onglets, 90 contrôles).
 - Les hypothèses sont conservées dans le stockage local du navigateur, et s'exportent ou se rechargent en `.json`.
-- Les réponses du Cadrage sont écrites dans l'onglet Journal (section 6) de l'Excel exporté.
+- Le cadrage (usage, secteur, puis les questions facultatives du prompt maître) est écrit dans l'onglet Journal (section 6) de l'Excel exporté ; il n'entre pas dans le calcul.
 - Le jeu de démonstration est **fictif** et signalé comme tel. Aucun taux fiscal n'est proposé par défaut.
 
 **02 · Revoir un modèle (Mode B)**
@@ -27,6 +33,7 @@ Tout se calcule et se lit dans le navigateur : aucune donnée n'est envoyée à 
   structure, intégrité mécanique, conformité SYSCOHADA, cohérence économique.
   Exemples : formules incohérentes sur une ligne, valeurs écrasées, constantes dans les formules,
   fonctions à risque, erreurs, liens externes, identités BZ = DZ, XI = CJ et ZH = BT − DT, marqueurs IFRS.
+- Le secteur choisi (Distribution, Énergie, Industrie) ajoute ses propres points à confirmer.
 - La synthèse donne un verdict, une note sur 5 par axe, les corrections prioritaires et une liste de
   points économiques à confirmer.
 - Le registre est filtrable. Pour chaque constat, l'analyste peut :
@@ -76,7 +83,7 @@ change, puis committe `site/index.html`.
 
 | Test | Commande | Vérifie |
 |---|---|---|
-| Moteur JS contre Excel | `python3 MODELE43/tests/test_moteur.py gabarit.xlsx carte.json dossier` | Remplit le gabarit pour les 3 scénarios, recalcule avec LibreOffice et compare toutes les valeurs (0 écart sur 4 458 valeurs). |
+| Moteur JS contre Excel | `python3 MODELE43/tests/test_moteur.py gabarit.xlsx carte.json dossier` | Remplit le gabarit pour les 3 scénarios et une variante en autres achats (RE), recalcule avec LibreOffice et compare toutes les valeurs (0 écart sur 5 944 valeurs). |
 | Remplissage | `node MODELE43/tests/remplir_demo.cjs gabarit.xlsx carte.json dossier` | Produit les classeurs de démonstration. |
 | Revue | `node MODELE43/tests/test_revue.cjs fichier.xlsx` | Affiche le registre (`EXPORT=1` écrit aussi le .xlsx et le .md). |
 

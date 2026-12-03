@@ -249,7 +249,7 @@
       const cli = vec((t) => X.ca[t] * dso / days); cli[0] = a === 0 ? hist.BI : 0;
       const frs = vec((t) => Math.max(0, buy[t]) * dpo / days); frs[0] = a === 0 ? hist.DJ : 0;
       L('Cal_BFR', 'a' + (a + 1) + '_st', 'BB', st, { bilan: true });
-      L('Cal_BFR', 'a' + (a + 1) + '_var', A.buy === 'RA' ? 'RB' : 'RD', varS);
+      L('Cal_BFR', 'a' + (a + 1) + '_var', A.buy === 'RA' ? 'RB' : A.buy === 'RE' ? 'RF' : 'RD', varS);
       L('Cal_BFR', 'a' + (a + 1) + '_buy', A.buy || '', buy);
       L('Cal_BFR', 'a' + (a + 1) + '_cli', 'BI', cli, { bilan: true });
       L('Cal_BFR', 'a' + (a + 1) + '_frs', 'DJ', frs, { bilan: true });

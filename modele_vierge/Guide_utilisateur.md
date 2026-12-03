@@ -41,7 +41,7 @@ La cellule **E3 de chaque feuille** affiche le contrôle maître : 0 signifie qu
    - Saisissez ensuite les durées résiduelles d'amortissement et les déficits reportables.
    - Contrôles attendus à 0 : « Lignes sans poste », « Poste inconnu », « Balance équilibrée ».
 4. **Inp_Secteur**
-   - Activités 1 à 3 : interrupteur, poste de produit TA, TB, TC ou TD, poste d'achat RA ou RC, prix et coût unitaires en FCFA de l'année de base, délais en jours, volumes.
+   - Activités 1 à 3 : interrupteur, poste de produit TA, TB, TC ou TD, poste d'achat RA, RC ou RE (autres achats : combustibles, fournitures consommables), prix et coût unitaires en FCFA de l'année de base, délais en jours, volumes.
    - Charges de structure RE à RJ (fixe et variable), effectif et coût par personne, éléments HAO.
    - Investissements par composant : poste, durée, montants.
 5. **Inp_Financement** : apports en capital, trois tranches de dette (la tranche 1 reprend l'encours DA d'ouverture), location-acquisition, subventions d'investissement, taux de distribution, covenant DSCR.

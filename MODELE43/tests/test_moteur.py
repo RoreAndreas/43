@@ -1,7 +1,7 @@
 """Compare le moteur JavaScript au classeur Excel recalculé par LibreOffice.
 
 Usage : python test_moteur.py gabarit.xlsx carte.json dossier_travail
-Étapes : node remplit le gabarit avec le jeu de démonstration (3 scénarios) et
+Étapes : node remplit le gabarit avec le jeu de démonstration (3 scénarios + une variante en autres achats RE) et
 exporte les résultats du moteur ; LibreOffice recalcule ; on compare ligne à
 ligne le CR, le bilan, le TFT, les ratios, la valorisation et le contrôle maître.
 """
@@ -15,7 +15,7 @@ carte = json.load(open(carte_p))
 rows = carte['rows']
 COLS = list(range(10, 21))  # J..T
 ecarts, n = [], 0
-for sel in (1, 2, 3):
+for sel in (1, 2, 3, 4):
     x = os.path.join(work, 'demo%d.xlsx' % sel)
     subprocess.run(['soffice', '--headless', '--convert-to', 'xlsx:Calc MS Excel 2007 XML', '--outdir', os.path.join(work, 'calc'), x],
                    check=True, capture_output=True, timeout=300)

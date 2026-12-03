@@ -304,8 +304,8 @@ for a in range(1, NA + 1):
     S.line('a%d_name' % a, 'Activité %d : libellé' % a, 'texte', inp='const', fmt='text')
     S.line('a%d_rev' % a, 'Activité %d : poste de produit (TA, TB, TC ou TD)' % a, 'code', const='TC', inp='const', fmt='text', valid='"TA,TB,TC,TD"',
            comment='Valeur par défaut TC (services) — à adapter.')
-    S.line('a%d_buy' % a, 'Activité %d : poste d\'achat consommé (RA ou RC)' % a, 'code', const='RC', inp='const', fmt='text', valid='"RA,RC"',
-           comment='RA = marchandises (négoce), RC = matières premières et fournitures liées.')
+    S.line('a%d_buy' % a, 'Activité %d : poste d\'achat consommé (RA, RC ou RE)' % a, 'code', const='RC', inp='const', fmt='text', valid='"RA,RC,RE"',
+           comment='RA = marchandises (négoce), RC = matières premières et fournitures liées, RE = autres achats (combustibles, fournitures consommables).')
     S.line('a%d_vunit' % a, 'Activité %d : unité de volume' % a, 'texte', inp='const', fmt='text')
     S.line('a%d_price' % a, 'Activité %d : prix de vente unitaire HT, conditions de l\'année de base' % a, 'FCFA / unité', inp='const', fmt='fcfa')
     S.line('a%d_pidx' % a, 'Activité %d : prix indexé sur l\'inflation (1 = oui, 0 = non)' % a, '1/0', const=1, inp='const', fmt='int', valid='"0,1"')
@@ -584,9 +584,9 @@ for a in range(1, NA + 1):
             code='BB', comment='Activité 1 : reprend le stock d\'ouverture.' if a == 1 else '')
     M.corks.append(('Cal_BFR', 'a%d_st_ouv' % a, 'a%d_st' % a, 'Activité %d : stocks' % a))
     CB.line('a%d_var' % a, 'Activité %d : variation de stocks (stock initial − stock final)' % a, SMU, series='=[a%d_st_ouv]-[a%d_st]' % (a, a),
-            code='=IF([a%d_buyc|E]="RA","RB","RD")' % a, codes=['RB', 'RD'], total=True)
+            code='=IF([a%d_buyc|E]="RA","RB",IF([a%d_buyc|E]="RC","RD","RF"))' % (a, a), codes=['RB', 'RD', 'RF'], total=True)
     CB.line('a%d_buy' % a, 'Activité %d : achats' % a, SMU, series='=[a%d_cons]-[a%d_var]' % (a, a), code='=[a%d_buyc|E]' % a,
-            codes=['RA', 'RC'], total=True)
+            codes=['RA', 'RC', 'RE'], total=True)
     CB.line('a%d_cli' % a, 'Activité %d : créances clients — solde' % a, SMU, series='=[a%d_ca]*[a%d_dso|E]/[days|E]' % (a, a),
             opening=op('hBI'), code='BI')
     CB.line('a%d_frs' % a, 'Activité %d : dettes fournisseurs sur achats — solde' % a, SMU,

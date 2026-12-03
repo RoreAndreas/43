@@ -54,7 +54,7 @@
   }
   let H = charger();
   let R = Mo.calculer(H);
-  const UI = { outil: 'construire', vueC: 'cadrage', vueR: 'depot', etat: 'CR', filtre: { axe: '', sev: '', statut: '', q: '' }, ouverts: new Set() };
+  const UI = { outil: 'construire', vueC: 'projet', det: new Set(), vueR: 'depot', etat: 'CR', filtre: { axe: '', sev: '', statut: '', q: '' }, ouverts: new Set() };
   let sauver = null;
   function persister() {
     clearTimeout(sauver);
@@ -98,10 +98,15 @@
       fond.className = 'dialogue';
       fond.innerHTML = '<div class="dialogue-boite" role="dialog" aria-modal="true"><p>' + esc(message) + '</p>' +
         (o.valeur !== undefined ? '<input type="text" inputmode="decimal" class="dialogue-champ" value="' + esc(o.valeur) + '">' : '') +
+        (o.champs ? o.champs.map(([l, v]) => '<label class="field"><span class="field-label">' + esc(l) + '</span><input type="text" inputmode="decimal" class="dialogue-champ" value="' + esc(v) + '"></label>').join('') : '') +
         '<div class="boutons"><button type="button" class="bouton" data-r="non">Annuler</button><button type="button" class="bouton is-plein" data-r="oui">' + esc(o.ok || 'Confirmer') + '</button></div></div>';
       document.body.appendChild(fond);
-      const champ = fond.querySelector('.dialogue-champ');
-      const fin = (r) => { fond.remove(); document.removeEventListener('keydown', clavier, true); ok(r ? (champ ? champ.value : true) : (champ ? null : false)); };
+      const champs = [...fond.querySelectorAll('.dialogue-champ')];
+      const champ = champs[0];
+      const fin = (r) => {
+        fond.remove(); document.removeEventListener('keydown', clavier, true);
+        ok(r ? (o.champs ? champs.map((c) => c.value) : champ ? champ.value : true) : (champ ? null : false));
+      };
       const clavier = (e) => { if (e.key === 'Escape') { e.stopPropagation(); fin(false); } else if (e.key === 'Enter') { e.preventDefault(); fin(true); } };
       document.addEventListener('keydown', clavier, true);
       fond.addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (b) fin(b.dataset.r === 'oui'); else if (e.target === fond) fin(false); });
@@ -142,129 +147,235 @@
     return '<div class="serie"><div class="serie-tete"><span class="field-label">' + esc(label) + (o.unit ? ' <span class="mono" style="color:var(--muted)">· ' + esc(o.unit) + '</span>' : '') + '</span>' +
       '<span class="serie-outils"><button type="button" class="mini" data-action="recopier" data-p="' + p + '" title="Recopier la première valeur saisie vers la droite">recopier →</button>' +
       '<button type="button" class="mini" data-action="croissance" data-p="' + p + '" data-k="' + k + '" title="Prolonger la première valeur avec un taux de croissance annuel">+ % / an</button>' +
-      '<button type="button" class="mini" data-action="effacer" data-p="' + p + '" title="Vider la série">effacer</button></span></div>' +
+      '<button type="button" class="mini" data-action="effacer" data-p="' + p + '" title="Vider la série">effacer</button>' + (o.outil || '') + '</span></div>' +
       '<div class="serie-grille">' + g + '</div>' + (o.hint ? '<span class="field-hint">' + o.hint + '</span>' : '') + '</div>';
   }
   const carte = (titre, corps, o = {}) => '<section class="card-block' + (o.off ? ' bloc-off' : '') + '"' + (o.id ? ' id="' + o.id + '"' : '') + '><div class="block-head"><h2>' + titre + '</h2>' + (o.tete || '') + '</div>' + corps + '</section>';
   const OUI_NON = [[1, 'Oui'], [0, 'Non']];
   const POSTES_IMMO = ['AE', 'AF', 'AG', 'AH', 'AJ', 'AK', 'AL', 'AM', 'AN', 'AP', 'AR', 'AS'].map((c) => [c, c + ' · ' + Mo.LIB_BILAN[c]]);
   const POSTES_BILAN = [...Mo.ACTIF, ...Mo.PASSIF].map((c) => [c, c + ' · ' + Mo.LIB_BILAN[c]]);
+  /** Bloc repliable : les options avancées restent à portée sans encombrer l'écran. */
+  const plus = (id, titre, corps, sous) => '<details class="plus" data-d="' + id + '"' + (UI.det.has(id) ? ' open' : '') + '><summary><span>' + titre + '</span>' +
+    (sous ? '<small>' + sous + '</small>' : '') + '</summary><div class="plus-corps">' + corps + '</div></details>';
+  const U = () => esc(H.gen.unit || 'M FCFA');
 
   /* ------------------------------------------------------------------ */
-  /* Outil 01 : vues                                                      */
+  /* Modèles sectoriels : ils fixent la structure, jamais les montants    */
   /* ------------------------------------------------------------------ */
-  const VUES_C = [['cadrage', 'Cadrage'], ['activite', 'Activité'], ['invest', 'Investissements'], ['financement', 'Financement'], ['fiscalite', 'Fiscalité'],
-    ['historique', 'Historique'], ['scenarios', 'Scénarios'], ['etats', 'États'], ['controles', 'Contrôles']];
+  const MODELES = {
+    generique: {
+      nom: 'Générique', desc: 'Toute activité : services, production ou commerce, structure libre.',
+      secteur: 'Générique : activité et inducteurs à préciser',
+      act: [{ name: 'Activité principale', vunit: 'unités', rev: 'TC', buy: 'RC' }],
+      comp: [],
+      kpi: ['ca', 'marge_ebe', 'rn', 'tn_min', 'dscr_min', 'ev'],
+    },
+    distribution: {
+      nom: 'Distribution', desc: 'Négoce, gros ou détail : volumes × prix, marge commerciale, stocks.',
+      secteur: 'Distribution : marchandises revendues en l\'état ; inducteurs volumes vendus × prix, marge commerciale, rotation des stocks',
+      act: [{ name: 'Ventes de marchandises', vunit: 'unités vendues', rev: 'TA', buy: 'RA' }],
+      comp: [{ name: 'Aménagement des points de vente', post: 'AL' }, { name: 'Mobilier et matériel de magasin', post: 'AM' },
+        { name: 'Véhicules de livraison', post: 'AN' }, { name: 'Logiciels de gestion', post: 'AF' }],
+      kpi: ['ca', 'marge_com', 'marge_ebe', 'bfr_j', 'tn_min', 'rn'],
+    },
+    energie: {
+      nom: 'Énergie', desc: 'Production d\'électricité : MWh vendus × tarif, investissement lourd financé par dette.',
+      secteur: 'Énergie : production et vente d\'électricité ; inducteurs puissance installée × facteur de charge × tarif, service de la dette',
+      act: [{ name: 'Vente d\'électricité', vunit: 'MWh', rev: 'TB', buy: 'RE' }],
+      comp: [{ name: 'Études et développement', post: 'AE' }, { name: 'Terrain', post: 'AJ' }, { name: 'Génie civil et ouvrages', post: 'AK' },
+        { name: 'Équipements de production', post: 'AM' }],
+      kpi: ['ca', 'marge_ebe', 'dscr_min', 'dn_ebe_max', 'irr_p', 'irr_e'],
+      assistant: 'energie',
+    },
+    industrie: {
+      nom: 'Industrie', desc: 'Transformation : matières premières, capacité de production, valeur ajoutée.',
+      secteur: 'Industrie : transformation de matières premières ; inducteurs capacité × taux d\'utilisation, coût matière, valeur ajoutée',
+      act: [{ name: 'Produits fabriqués', vunit: 'tonnes', rev: 'TB', buy: 'RC' }],
+      comp: [{ name: 'Terrain', post: 'AJ' }, { name: 'Bâtiments industriels', post: 'AK' }, { name: 'Machines et équipements', post: 'AM' },
+        { name: 'Matériel de transport', post: 'AN' }, { name: 'Logiciels', post: 'AF' }],
+      kpi: ['ca', 'm_va', 'marge_ebe', 'capex', 'tn_min', 'rn'],
+      assistant: 'capacite',
+    },
+  };
+  const modele = () => MODELES[H.modele] || MODELES.generique;
+  const aDesMontants = (arr) => (arr || []).some((x) => x !== null && x !== '' && +x !== 0);
+  function appliquerModele(k) {
+    const M = MODELES[k], ancien = modele();
+    H.modele = k;
+    if (!H.cadrage.secteur || H.cadrage.secteur === ancien.secteur) H.cadrage.secteur = M.secteur;
+    H.sect.act.forEach((A, i) => {
+      const a = M.act[i];
+      if (a) Object.assign(A, { on: 1 }, a);
+      else if (!A.price && !A.cost && !aDesMontants(A.vol)) A.on = 0;     // une activité chiffrée reste active
+    });
+    const nomsModeles = new Set(Object.values(MODELES).flatMap((m) => m.comp.map((c) => c.name)));
+    H.sect.comp.forEach((K, i) => {
+      const c = M.comp[i];
+      if (c) Object.assign(K, c, { _vis: 1 });
+      else if (!aDesMontants(K.capex) && !K.life && (!K.name || nomsModeles.has(K.name))) { K.name = ''; K._vis = 0; }
+    });
+  }
+
+  /* Indicateurs du panneau de droite, choisis par le modèle sectoriel. */
+  const actives = (arr) => arr.slice(1, 1 + (+H.temps.horizon || 0));
+  const somme = (arr) => actives(arr).reduce((s, x) => s + x, 0);
+  const KPIS = {
+    ca: ['Chiffre d\'affaires cumulé', () => fNum(R.KPI.ca)],
+    marge_ebe: ['Marge d\'EBE moyenne', () => fPct(R.KPI.marge_ebe)],
+    rn: ['Résultat net cumulé', () => fNum(R.KPI.rn), () => R.KPI.rn < 0],
+    tn_min: ['Trésorerie nette minimale', () => fNum(R.KPI.tn_min), () => R.KPI.tn_min < 0],
+    dscr_min: ['DSCR minimum', () => fX(R.KPI.dscr_min), () => R.KPI.dscr_min && H.fin.cov_dscr && R.KPI.dscr_min < H.fin.cov_dscr],
+    ev: ['Valeur d\'entreprise', () => fNum(R.KPI.ev)],
+    irr_p: ['TRI projet', () => (R.KPI.irr_p === null ? 'n.d.' : fPct(R.KPI.irr_p))],
+    irr_e: ['TRI actionnaire', () => (R.KPI.irr_e === null ? 'n.d.' : fPct(R.KPI.irr_e))],
+    capex: ['Investissements cumulés', () => fNum(R.KPI.capex)],
+    marge_com: ['Marge commerciale / ventes', () => { const ta = somme(R.CR.TA); return ta ? fPct(somme(R.CR.XA) / ta) : 'n.d.'; }],
+    m_va: ['Valeur ajoutée / CA', () => { const xb = somme(R.CR.XB); return xb ? fPct(somme(R.CR.XC) / xb) : 'n.d.'; }],
+    bfr_j: ['BFR moyen en jours de CA', () => {
+      const v = actives(R.RA.bfr_j).filter((x, i) => actives(R.CR.XB)[i] > 0);
+      return v.length ? fInt(v.reduce((s, x) => s + x, 0) / v.length) + ' j' : 'n.d.';
+    }],
+    dn_ebe_max: ['Dette nette / EBE maximale', () => { const v = actives(R.RA.dn_ebe); return v.length ? fX(Math.max(...v)) : 'n.d.'; }],
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Outil 01 : cinq étapes, puis les résultats                           */
+  /* ------------------------------------------------------------------ */
+  const VUES_C = [['projet', '1 · Projet'], ['activite', '2 · Activité'], ['invest', '3 · Investissements'], ['financement', '4 · Financement'],
+    ['ouverture', '5 · Ouverture'], ['resultats', 'Résultats']];
+  const navPas = () => {
+    const i = VUES_C.findIndex(([k]) => k === UI.vueC);
+    const prec = VUES_C[i - 1], suiv = VUES_C[i + 1];
+    return '<div class="pas-nav">' + (prec ? '<button type="button" class="bouton" data-aller="' + prec[0] + '">← ' + prec[1].replace(/^\d · /, '') + '</button>' : '<span></span>') +
+      (suiv ? '<button type="button" class="bouton is-plein" data-aller="' + suiv[0] + '">' + (suiv[0] === 'resultats' ? 'Voir les résultats' : 'Suivant : ' + suiv[1].replace(/^\d · /, '')) + ' →</button>' : '') + '</div>';
+  };
+  const FINALITES_C = ['Pilotage interne et budget', 'Dossier bancaire (prêteur)', 'Levée de fonds (investisseur)', 'Évaluation', 'Étude de faisabilité'];
 
   const V = {};
-  V.cadrage = () => {
+  V.projet = () => {
     const c = 'cadrage.';
+    const cartes = Object.entries(MODELES).map(([k, m]) => '<button type="button" class="modele' + ((H.modele || 'generique') === k ? ' is-active' : '') + '" data-modele="' + k + '"><b>' + m.nom + '</b><span>' + m.desc + '</span></button>').join('');
+    const unites = [['M ' + (H.gen.cur || 'FCFA'), 1e6], ['k ' + (H.gen.cur || 'FCFA'), 1e3], [H.gen.cur || 'FCFA', 1]];
+    const fin = FINALITES_C.includes(H.cadrage.finalite) || !H.cadrage.finalite ? FINALITES_C : [H.cadrage.finalite, ...FINALITES_C];
+    const vides = ['is', 'imf_rate', 'loss_years', 'taxpay'].filter((k) => H.gen[k] === null || H.gen[k] === '').length;
     return (H._demo ? '<div class="bandeau">Jeu de démonstration chargé : <b>toutes les données sont fictives</b>. Videz le modèle avant de saisir un cas réel.</div>' : '') +
-      carte('Cadrage · questions du prompt maître (§3.1)',
-        '<p class="note">Une réponse par question. Elles orientent le modèle, n\'entrent pas dans le calcul et sont écrites dans l\'onglet Journal (section 6) de l\'Excel exporté.</p><div class="grid-2">' +
-        champ(c + 'finalite', '1. Finalité du modèle', { k: 'zone', ph: 'Budget interne, dossier bancaire, levée de fonds, évaluation…' }) +
-        champ(c + 'secteur', '2. Secteur et inducteurs d\'activité', { k: 'zone', ph: 'Volumes × prix, capacité, abonnés…' }) +
-        champ(c + 'pays', '3. Pays (fiscalité, TVA)', { k: 'zone', ph: 'Pays de l\'espace OHADA' }) +
-        champ(c + 'devise', '4. Devise et flux en devises', { k: 'zone', ph: 'FCFA ; écarts de conversion ?' }) +
-        champ(c + 'horizon_txt', '5. Horizon et périodicité', { k: 'zone', ph: '10 ans en annuel ? mensuel en construction ?' }) +
-        champ(c + 'historique', '6. Historique disponible', { k: 'zone', ph: 'Balance, états financiers, nombre d\'exercices' }) +
-        champ(c + 'financement', '7. Structure de financement', { k: 'zone', ph: 'Capital, dettes, crédit-bail, subventions' }) +
-        champ(c + 'scenarios', '8. Scénarios et sensibilités', { k: 'zone', ph: 'Paramètres et amplitude des cas bas et haut' }) +
-        champ(c + 'indicateurs', '9. Indicateurs attendus', { k: 'zone', ph: 'TRI, VAN, DSCR, délai de récupération' }) +
-        champ(c + 'contraintes', '10. Usage et contraintes', { k: 'zone', ph: 'Utilisateurs, version d\'Excel, confidentialité' }) + '</div>') +
-      carte('Identification et conventions',
-        '<div class="grid-3">' + champ('gen.name', 'Projet ou entité', { k: 'txt' }) + champ('gen.country', 'Pays', { k: 'txt' }) + champ('gen.cur', 'Devise', { k: 'txt' }) +
-        champ('gen.unit', 'Unité monétaire du modèle', { k: 'txt' }) + champ('gen.factor', 'Unités monétaires par unité du modèle', { unit: 'FCFA', hint: '1 000 000 pour des montants en millions.' }) +
-        champ('gen.system', 'Système comptable', { k: 'sel', options: [['Système normal', 'Système normal'], ['Système minimal de trésorerie', 'SMT (sous les seuils AUDCIF art. 13)']] }) + '</div>' +
-        '<p class="note">Le gabarit présente les états du <strong>Système normal</strong>. Le SMT n\'est admis que sous les seuils de l\'AUDCIF (art. 13).</p>') +
-      carte('Temps',
-        '<div class="grid-4">' + champ('temps.year0', 'Premier exercice prévisionnel', { k: 'int', hint: 'L\'ouverture est le bilan au 31/12 précédent.' }) +
-        champ('temps.horizon', 'Exercices actifs (10 au plus)', { k: 'int' }) + champ('temps.cod', 'Premier exercice d\'exploitation', { k: 'int', hint: 'Mise en service.' }) +
-        champ('temps.days', 'Jours par exercice', { k: 'int' }) + '</div>' +
-        serie('temps.infl', 'Inflation générale', { k: 'pct', unit: '%' }) + serie('temps.infls', 'Indexation des salaires', { k: 'pct', unit: '%' }));
+      carte('Modèle sectoriel', '<div class="modeles">' + cartes + '</div><p class="note">Le modèle choisi pré-remplit la <strong>structure</strong> : activités, postes SYSCOHADA, composants d\'investissement, indicateurs suivis et aide à la saisie des volumes. Il ne propose aucun montant. Vous pouvez en changer à tout moment : les montants saisis sont conservés.</p>') +
+      carte('Projet', '<div class="grid-3">' + champ('gen.name', 'Nom du projet ou de l\'entité', { k: 'txt' }) + champ('gen.country', 'Pays', { k: 'txt', ph: 'Pays de l\'espace OHADA' }) +
+        champ('cadrage.finalite', 'Usage du modèle', { k: 'sel', options: [['', '—'], ...fin.map((f) => [f, f])] }) +
+        champ('gen.cur', 'Devise', { k: 'txt' }) +
+        '<label class="field"><span class="field-label">Unité des montants</span><span class="saisie"><select data-p="_unite" data-k="sel">' + unites.map(([u, f]) => '<option value="' + f + '"' + (+H.gen.factor === f ? ' selected' : '') + '>' + esc(u) + '</option>').join('') + '</select></span></label>' +
+        '<span></span>' +
+        champ('temps.year0', 'Premier exercice prévisionnel', { k: 'int' }) + champ('temps.horizon', 'Nombre d\'exercices (10 au plus)', { k: 'int' }) +
+        champ('temps.cod', 'Début d\'exploitation', { k: 'int', hint: 'Mise en service : pas de ventes avant.' }) + '</div>') +
+      carte('Fiscalité du pays', (vides ? '<div class="bandeau">Aucun taux n\'est proposé par défaut : saisissez-les et sourcez-les (Code général des impôts, loi de finances).</div>' : '') +
+        '<div class="grid-4">' + champ('gen.is', 'Impôt sur les sociétés', { k: 'pct', unit: '%', requis: true }) +
+        champ('gen.imf_rate', 'Impôt minimum (% du CA)', { k: 'pct', unit: '%', requis: true, hint: '0 si aucun.' }) +
+        champ('gen.loss_years', 'Report des déficits', { k: 'int', unit: 'ans', requis: true, hint: '0 = illimité.' }) +
+        champ('gen.taxpay', 'Impôt payé l\'année suivante', { k: 'pct', unit: '%', requis: true }) + '</div>') +
+      plus('p-avances', 'Paramètres avancés', serie('temps.infl', 'Inflation générale', { k: 'pct', unit: '%' }) + serie('temps.infls', 'Indexation des salaires', { k: 'pct', unit: '%' }) +
+        '<div class="grid-4">' + champ('temps.days', 'Jours par exercice', { k: 'int' }) + champ('gen.imf_min', 'Impôt minimum : plancher', { unit: U() }) +
+        champ('gen.part', 'Participation des travailleurs', { k: 'pct', unit: '%' }) +
+        champ('gen.system', 'Système comptable', { k: 'sel', options: [['Système normal', 'Système normal'], ['Système minimal de trésorerie', 'SMT']] }) +
+        champ('gen.rl_rate', 'Dotation à la réserve légale', { k: 'pct', unit: '%' }) + champ('gen.rl_cap', 'Plafond de la réserve légale', { k: 'pct', unit: '% cap.' }) +
+        champ('gen.cp_alert', 'Alerte capitaux propres / capital', { k: 'pct', unit: '%' }) + '</div>' +
+        serie('gen.reint', 'Réintégrations (+) ou déductions (−) fiscales', { unit: U() }), 'inflation, impôt minimum plancher, réserve légale…') +
+      plus('p-cadrage', 'Cadrage détaillé', '<p class="note">Les questions de cadrage du prompt maître fixent le périmètre avant de modéliser. Elles n\'entrent pas dans le calcul : elles sont écrites dans l\'onglet Journal de l\'Excel exporté pour que tout lecteur sache pour quoi et avec quoi le modèle a été construit. L\'usage et le secteur sont déjà renseignés par vos choix ci-dessus.</p><div class="grid-2">' +
+        champ(c + 'secteur', 'Secteur et inducteurs d\'activité', { k: 'zone' }) + champ(c + 'pays', 'Pays (fiscalité, TVA)', { k: 'zone' }) +
+        champ(c + 'devise', 'Devise et flux en devises', { k: 'zone', ph: 'FCFA ; écarts de conversion ?' }) + champ(c + 'horizon_txt', 'Horizon et périodicité', { k: 'zone' }) +
+        champ(c + 'historique', 'Historique disponible', { k: 'zone', ph: 'Balance, états financiers' }) + champ(c + 'financement', 'Structure de financement', { k: 'zone' }) +
+        champ(c + 'scenarios', 'Scénarios et sensibilités', { k: 'zone' }) + champ(c + 'indicateurs', 'Indicateurs attendus', { k: 'zone', ph: 'TRI, VAN, DSCR…' }) +
+        champ(c + 'contraintes', 'Usage et contraintes', { k: 'zone', ph: 'Utilisateurs, version d\'Excel, confidentialité' }) + '</div>', 'facultatif, écrit dans le Journal') + navPas();
   };
 
   V.activite = () => {
+    const M = modele();
+    const nOn = H.sect.act.filter((A) => +A.on).length;
     let s = '';
     H.sect.act.forEach((A, i) => {
+      if (!+A.on) return;
       const p = 'sect.act.' + i + '.';
+      const assist = M.assistant === 'energie' ? '<button type="button" class="mini is-accent" data-action="assistant" data-i="' + i + '">assistant · puissance × facteur de charge</button>'
+        : M.assistant === 'capacite' ? '<button type="button" class="mini is-accent" data-action="assistant" data-i="' + i + '">assistant · capacité × taux d\'utilisation</button>' : '';
       s += carte('Activité ' + (i + 1) + (A.name ? ' · ' + esc(A.name) : ''),
-        '<div class="grid-3">' + champ(p + 'name', 'Libellé', { k: 'txt' }) + champ(p + 'vunit', 'Unité de volume', { k: 'txt', ph: 'unités, tonnes, abonnés…' }) +
-        champ(p + 'rev', 'Poste de produit', { k: 'sel', options: [['TA', 'TA · Ventes de marchandises'], ['TB', 'TB · Ventes de produits fabriqués'], ['TC', 'TC · Travaux, services vendus'], ['TD', 'TD · Produits accessoires']] }) +
-        champ(p + 'price', 'Prix de vente unitaire HT (année de base)', { unit: 'FCFA' }) + champ(p + 'pidx', 'Prix indexé sur l\'inflation', { k: 'sel', options: OUI_NON }) +
-        champ(p + 'buy', 'Poste d\'achat consommé', { k: 'sel', options: [['RC', 'RC · Matières premières'], ['RA', 'RA · Marchandises']] }) +
-        champ(p + 'cost', 'Coût d\'achat unitaire HT (année de base)', { unit: 'FCFA' }) + champ(p + 'cidx', 'Coût indexé sur l\'inflation', { k: 'sel', options: OUI_NON }) +
-        '<span></span>' + champ(p + 'dso', 'Délai clients', { k: 'int', unit: 'jours' }) + champ(p + 'dio', 'Stock', { k: 'int', unit: 'jours' }) +
-        champ(p + 'dpo', 'Délai fournisseurs', { k: 'int', unit: 'jours' }) + '</div>' + serie(p + 'vol', 'Volumes vendus', { unit: A.vunit || 'unités' }),
-        { off: !+A.on, tete: '<label class="interrupteur"><input type="checkbox" data-p="' + p + 'on" data-k="bool"' + (+A.on ? ' checked' : '') + '> active</label>' });
+        '<div class="grid-3">' + champ(p + 'name', 'Libellé', { k: 'txt' }) + champ(p + 'vunit', 'Unité de volume', { k: 'txt', ph: 'unités, tonnes, MWh…' }) + '<span></span>' +
+        champ(p + 'price', 'Prix de vente unitaire HT', { unit: H.gen.cur || 'FCFA', hint: 'Aux conditions de ' + (H.temps.year0 || 'l\'année de base') + ', indexé ensuite.' }) +
+        champ(p + 'cost', 'Coût d\'achat unitaire HT', { unit: H.gen.cur || 'FCFA', hint: M.assistant === 'energie' ? 'Combustible par MWh ; 0 pour le solaire, l\'éolien ou l\'hydraulique.' : '' }) + '<span></span>' +
+        champ(p + 'dso', 'Délai clients', { k: 'int', unit: 'jours' }) + champ(p + 'dio', 'Stock', { k: 'int', unit: 'jours' }) + champ(p + 'dpo', 'Délai fournisseurs', { k: 'int', unit: 'jours' }) + '</div>' +
+        serie(p + 'vol', 'Volumes vendus', { unit: A.vunit || 'unités', outil: assist }) +
+        plus('act-' + i, 'Postes SYSCOHADA et indexation', '<div class="grid-4">' +
+          champ(p + 'rev', 'Poste de produit', { k: 'sel', options: [['TA', 'TA · Ventes de marchandises'], ['TB', 'TB · Ventes de produits fabriqués'], ['TC', 'TC · Travaux, services vendus'], ['TD', 'TD · Produits accessoires']] }) +
+          champ(p + 'buy', 'Poste d\'achat', { k: 'sel', options: [['RA', 'RA · Marchandises'], ['RC', 'RC · Matières premières'], ['RE', 'RE · Autres achats (combustibles…)']] }) +
+          champ(p + 'pidx', 'Prix indexé sur l\'inflation', { k: 'sel', options: OUI_NON }) + champ(p + 'cidx', 'Coût indexé sur l\'inflation', { k: 'sel', options: OUI_NON }) + '</div>',
+          A.rev + ' · ' + A.buy),
+        { tete: nOn > 1 ? '<button type="button" class="mini" data-action="retirerAct" data-i="' + i + '">retirer</button>' : '' });
     });
+    if (nOn < Mo.NA) s += '<button type="button" class="ajout" data-action="ajoutAct">+ Ajouter une activité</button>';
     const CHL = { RE: 'Autres achats', RG: 'Transports', RH: 'Services extérieurs', RI: 'Impôts et taxes', RJ: 'Autres charges' };
-    s += carte('Charges de structure (RE à RJ)', '<div class="grid-2">' + Mo.CH.map((c) =>
-      champ('sect.ch.' + c + '.fix', c + ' · ' + CHL[c] + ' : montant fixe (année de base)', { unit: H.gen.unit || 'M FCFA' }) +
-      champ('sect.ch.' + c + '.var', c + ' · part variable', { k: 'pct', unit: '% CA' })).join('') + '</div>');
-    s += carte('Personnel (RK)', serie('sect.hc', 'Effectif moyen', { unit: 'personnes' }) +
-      '<div class="grid-3">' + champ('sect.wage', 'Coût annuel chargé par personne (année de base)', { unit: H.gen.unit || 'M FCFA' }) + '</div>');
-    s += carte('Autres produits et hors activités ordinaires', serie('sect.tg', 'TG · Subventions d\'exploitation', { unit: H.gen.unit }) + serie('sect.th', 'TH · Autres produits', { unit: H.gen.unit }) +
-      serie('sect.to', 'TO · Autres produits HAO encaissables', { unit: H.gen.unit, hint: 'Hors cessions d\'immobilisations.' }) + serie('sect.rp', 'RP · Autres charges HAO décaissables', { unit: H.gen.unit }));
-    s += carte('BFR hors activités', '<div class="grid-3">' + champ('sect.dpo_ext', 'Délai fournisseurs sur charges externes', { k: 'int', unit: 'jours' }) +
-      champ('sect.dso_soc', 'Délai de paiement des charges de personnel', { k: 'int', unit: 'jours' }) + '</div>');
-    return s;
+    s += carte('Charges de structure et personnel', '<div class="tableau-cadre"><table class="etat saisie-tab"><thead><tr><th class="g">Poste</th><th>Montant fixe · ' + U() + '</th><th>Part variable · % du CA</th></tr></thead><tbody>' +
+      Mo.CH.map((c) => '<tr><td class="lib"><span class="code">' + c + '</span> ' + CHL[c] + '</td><td style="width:170px"><input class="num" data-p="sect.ch.' + c + '.fix" data-k="num" value="' + esc(enSaisie(H.sect.ch[c].fix, 'num')) + '" placeholder="0"></td>' +
+        '<td style="width:170px"><input class="num" data-p="sect.ch.' + c + '.var" data-k="pct" value="' + esc(enSaisie(H.sect.ch[c].var, 'pct')) + '" placeholder="0"></td></tr>').join('') +
+      '</tbody></table></div><p class="note">Montants fixes aux conditions de ' + (H.temps.year0 || 'l\'année de base') + ', indexés sur l\'inflation.</p>' +
+      serie('sect.hc', 'Effectif moyen (RK)', { unit: 'personnes' }) +
+      '<div class="grid-3">' + champ('sect.wage', 'Coût annuel chargé par personne', { unit: U() }) + '</div>');
+    s += plus('act-autres', 'Autres produits, opérations HAO et délais hors activités',
+      serie('sect.tg', 'TG · Subventions d\'exploitation', { unit: U() }) + serie('sect.th', 'TH · Autres produits', { unit: U() }) +
+      serie('sect.to', 'TO · Autres produits HAO encaissables', { unit: U(), hint: 'Hors cessions d\'immobilisations.' }) + serie('sect.rp', 'RP · Autres charges HAO décaissables', { unit: U() }) +
+      '<div class="grid-3">' + champ('sect.dpo_ext', 'Délai fournisseurs sur charges externes', { k: 'int', unit: 'jours' }) +
+      champ('sect.dso_soc', 'Délai de paiement du personnel', { k: 'int', unit: 'jours' }) + '</div>', 'subventions d\'exploitation, HAO, délais');
+    return s + navPas();
   };
 
+  const compVisible = (K) => !!(K._vis || K.name || K.life || aDesMontants(K.capex));
   V.invest = () => {
-    let s = '<div class="bandeau is-accent">Approche par composants (SYSCOHADA révisé) : un composant par durée d\'utilité. Les investissements se saisissent en montants courants ; l\'amortissement est linéaire, en année pleine l\'année d\'entrée.</div>';
+    let s = '<p class="note">Un composant par durée d\'utilité (approche par composants du SYSCOHADA révisé). Investissements en montants courants ; amortissement linéaire, en année pleine l\'année d\'entrée.</p>';
+    let n = 0;
     H.sect.comp.forEach((K, i) => {
+      if (!compVisible(K)) return;
+      n++;
       const p = 'sect.comp.' + i + '.';
       s += carte('Composant ' + (i + 1) + (K.name ? ' · ' + esc(K.name) : ''),
         '<div class="grid-3">' + champ(p + 'name', 'Libellé', { k: 'txt' }) + champ(p + 'post', 'Poste du bilan', { k: 'sel', options: POSTES_IMMO }) +
-        champ(p + 'life', 'Durée d\'amortissement', { k: 'int', unit: 'ans', hint: '0 = non amortissable (terrain, immobilisation financière).' }) + '</div>' +
-        serie(p + 'capex', 'Investissements HT', { unit: H.gen.unit }));
+        champ(p + 'life', 'Durée d\'amortissement', { k: 'int', unit: 'ans', hint: '0 = non amortissable (terrain).' }) + '</div>' +
+        serie(p + 'capex', 'Investissements HT', { unit: H.gen.unit }),
+        { tete: '<button type="button" class="mini" data-action="retirerComp" data-i="' + i + '">retirer</button>' });
     });
-    return s;
+    if (!n) s += '<div class="bandeau is-accent">Aucun composant. Ajoutez-en un par catégorie d\'actif (bâtiments, équipements, véhicules…).</div>';
+    if (n < Mo.NK) s += '<button type="button" class="ajout" data-action="ajoutComp">+ Ajouter un composant</button>';
+    return s + navPas();
   };
 
+  const detteVisible = (D, i) => i === 0 || !!(D._vis || aDesMontants(D.draw) || D.rate || D.n || (D.name && D.name.trim()));
   V.financement = () => {
-    let s = carte('Capital', serie('fin.eq', 'Apports en capital en numéraire (FK)', { unit: H.gen.unit }));
+    let s = carte('Capital', serie('fin.eq', 'Apports en capital en numéraire', { unit: H.gen.unit }));
+    let n = 0;
     H.fin.dette.forEach((D, i) => {
+      if (!detteVisible(D, i)) return;
+      n++;
       const p = 'fin.dette.' + i + '.';
-      s += carte('Dette · tranche ' + (i + 1) + (D.name ? ' · ' + esc(D.name) : ''),
-        (i === 0 ? '<p class="note">La tranche 1 reprend l\'encours DA du bilan d\'ouverture.</p>' : '') +
+      s += carte('Emprunt ' + (i + 1) + (D.name ? ' · ' + esc(D.name) : ''),
+        (i === 0 ? '<p class="note">L\'emprunt 1 reprend aussi l\'encours de dette du bilan d\'ouverture, s\'il y en a un.</p>' : '') +
         '<div class="grid-4">' + champ(p + 'name', 'Libellé', { k: 'txt' }) + champ(p + 'rate', 'Taux d\'intérêt', { k: 'pct', unit: '%' }) +
-        champ(p + 'start', '1er exercice de remboursement', { k: 'int' }) + champ(p + 'n', 'Échéances annuelles', { k: 'int', hint: 'Amortissement constant.' }) + '</div>' +
-        serie(p + 'draw', 'Tirages (FO)', { unit: H.gen.unit }));
+        champ(p + 'start', '1er remboursement', { k: 'int', hint: 'Exercice.' }) + champ(p + 'n', 'Nombre d\'échéances', { k: 'int', hint: 'Annuelles, amortissement constant.' }) + '</div>' +
+        serie(p + 'draw', 'Tirages', { unit: H.gen.unit }),
+        { tete: i > 0 ? '<button type="button" class="mini" data-action="retirerDette" data-i="' + i + '">retirer</button>' : '' });
     });
-    s += carte('Location-acquisition (preneur)', '<p class="note">Crédit-bail, location-vente : bien à l\'actif, dette en DB, entrée sans effet de trésorerie, remboursements en FQ.</p>' +
+    if (n < H.fin.dette.length) s += '<button type="button" class="ajout" data-action="ajoutDette">+ Ajouter un emprunt</button>';
+    s += carte('Dividendes, trésorerie et valorisation', '<div class="grid-3">' + champ('fin.div', 'Taux de distribution du bénéfice', { k: 'pct', unit: '%' }) +
+      champ('gen.min_cash', 'Trésorerie minimale avant dividendes', { unit: U() }) + champ('fin.cov_dscr', 'Covenant : DSCR minimum', { k: 'x', unit: 'x' }) +
+      champ('gen.wacc', 'CMPC (taux d\'actualisation)', { k: 'pct', unit: '%' }) + champ('gen.g', 'Croissance à l\'infini', { k: 'pct', unit: '%' }) +
+      champ('gen.irvm', 'Retenue sur dividendes (IRVM)', { k: 'pct', unit: '%' }) + '</div>');
+    s += plus('fin-autres', 'Crédit-bail, subventions d\'investissement, taux de trésorerie',
+      '<p class="note">Location-acquisition (crédit-bail) : bien à l\'actif, dette en DB, remboursements en FQ.</p>' +
       serie('fin.l_new', 'Nouveaux contrats : valeur d\'entrée', { unit: H.gen.unit }) +
       '<div class="grid-4">' + champ('fin.l_post', 'Poste du bilan', { k: 'sel', options: POSTES_IMMO.filter(([c]) => ['AJ', 'AK', 'AL', 'AM', 'AN'].includes(c)) }) +
       champ('fin.l_life', 'Durée des contrats', { k: 'int', unit: 'ans' }) + champ('fin.l_rate', 'Taux implicite', { k: 'pct', unit: '%' }) +
-      champ('fin.l_res', 'Durée résiduelle de la DB d\'ouverture', { k: 'int', unit: 'ans' }) + '</div>');
-    s += carte('Subventions d\'investissement', serie('fin.sub_in', 'Subventions reçues (FL)', { unit: H.gen.unit }) +
-      '<div class="grid-3">' + champ('fin.sub_k', 'Composant financé', { k: 'sel', options: H.sect.comp.map((K, i) => [i + 1, (i + 1) + ' · ' + (K.name || K.post)]) }) +
-      champ('fin.sub_res', 'Reprise de la subvention d\'ouverture (CL) sur', { k: 'int', unit: 'ans' }) + '</div>' +
-      '<p class="note">Reprise en compte 799 (ligne TJ) au rythme des amortissements du composant financé.</p>');
-    s += carte('Dividendes, trésorerie, covenant', '<div class="grid-3">' + champ('fin.div', 'Taux de distribution du bénéfice distribuable', { k: 'pct', unit: '%' }) +
-      champ('fin.cov_dscr', 'Covenant : DSCR minimum', { k: 'x', unit: 'x' }) + champ('gen.min_cash', 'Trésorerie minimale avant dividendes', { unit: H.gen.unit }) +
-      champ('gen.cash_rate', 'Rémunération de la trésorerie', { k: 'pct', unit: '%' }) + champ('gen.od_rate', 'Taux du découvert', { k: 'pct', unit: '%' }) + '</div>' +
-      '<p class="note">Intérêts de trésorerie calculés sur les soldes d\'ouverture : aucune circularité.</p>');
-    s += carte('Valorisation', '<div class="grid-3">' + champ('gen.wacc', 'CMPC (nominal, en FCFA)', { k: 'pct', unit: '%', hint: 'Calculable dans <b>wacc43</b> (méthode indirecte, Damodaran).', hintAccent: true }) +
-      champ('gen.g', 'Croissance à l\'infini', { k: 'pct', unit: '%' }) + champ('gen.irvm', 'Retenue sur dividendes (IRVM)', { k: 'pct', unit: '%', hint: 'Sert au TRI actionnaire.' }) + '</div>');
-    return s;
-  };
-
-  V.fiscalite = () => {
-    const vides = ['is', 'imf_rate', 'loss_years', 'taxpay'].filter((k) => H.gen[k] === null || H.gen[k] === '').length;
-    return '<div class="bandeau' + (vides ? '' : ' is-green') + '">' + (vides ? 'Inputs pays : <b>aucun taux n\'est proposé par défaut</b>. Saisissez-les et sourcez-les (Code général des impôts, loi de finances en vigueur). ' + vides + ' champ(s) clé(s) vide(s).' : 'Paramètres fiscaux renseignés. Vérifiez leur source avant toute diffusion.') + '</div>' +
-      carte('Impôt sur le résultat', '<div class="grid-3">' +
-        champ('gen.is', 'Taux de l\'impôt sur les sociétés', { k: 'pct', unit: '%', requis: true }) +
-        champ('gen.imf_rate', 'Impôt minimum : taux sur le CA', { k: 'pct', unit: '%', requis: true, hint: '0 si le pays n\'en prévoit pas.' }) +
-        champ('gen.imf_min', 'Impôt minimum : plancher', { unit: H.gen.unit }) +
-        champ('gen.loss_years', 'Report des déficits', { k: 'int', unit: 'ans', requis: true, hint: '0 = illimité.' }) +
-        champ('gen.part', 'Participation des travailleurs', { k: 'pct', unit: '%' }) +
-        champ('gen.taxpay', 'Part de l\'impôt payée l\'exercice suivant', { k: 'pct', unit: '%', requis: true }) + '</div>' +
-        serie('gen.reint', 'Réintégrations (+) ou déductions (−) fiscales nettes', { unit: H.gen.unit }) +
-        '<p class="note">Impôt dû = MAX(IS calculé ; impôt minimum) ; déficits imputés en FIFO avec péremption. Pas d\'impôt différé en comptes individuels.</p>') +
-      carte('Droit des sociétés (AUSCGIE)', '<div class="grid-3">' + champ('gen.rl_rate', 'Dotation à la réserve légale', { k: 'pct', unit: '%' }) +
-        champ('gen.rl_cap', 'Plafond de la réserve légale', { k: 'pct', unit: '% cap.' }) + champ('gen.cp_alert', 'Alerte capitaux propres / capital', { k: 'pct', unit: '%' }) + '</div>');
+      champ('fin.l_res', 'Durée résiduelle (ouverture)', { k: 'int', unit: 'ans' }) + '</div>' +
+      serie('fin.sub_in', 'Subventions d\'investissement reçues', { unit: H.gen.unit }) +
+      '<div class="grid-4">' + champ('fin.sub_k', 'Composant financé', { k: 'sel', options: H.sect.comp.map((K, i) => [i + 1, (i + 1) + ' · ' + (K.name || K.post)]) }) +
+      champ('fin.sub_res', 'Reprise de la subvention d\'ouverture sur', { k: 'int', unit: 'ans' }) +
+      champ('gen.cash_rate', 'Rémunération de la trésorerie', { k: 'pct', unit: '%' }) + champ('gen.od_rate', 'Taux du découvert', { k: 'pct', unit: '%' }) + '</div>',
+      'location-acquisition, subventions, intérêts de trésorerie');
+    return s + navPas();
   };
 
   const RACINES = [['101', 'CA'], ['102', 'CA'], ['103', 'CA'], ['104', 'CA'], ['109', 'CB'], ['105', 'CD'], ['106', 'CE'], ['111', 'CF'], ['112', 'CF'], ['113', 'CF'], ['118', 'CG'],
@@ -286,28 +397,34 @@
     return r ? r[1] : '';
   }
 
-  V.historique = () => {
+  const modeOuverture = () => H.hist.mode || (H.hist.bal.length ? 'existant' : 'nouveau');
+  function tuilesBalance() {
+    const r = R.R, e = r.hBZ - r.hDZ;
+    return '<div class="tile"><span class="tile-label">Total actif</span><span class="tile-value">' + fNum(r.hBZ) + '</span></div><div class="tile"><span class="tile-label">Total passif</span><span class="tile-value">' + fNum(r.hDZ) + '</span></div>' +
+      '<div class="tile"><span class="tile-label">Écart</span><span class="tile-value ' + (Math.abs(e) > 0.001 ? 'is-warn' : 'is-green') + '">' + fNum(e) + '</span></div><div class="tile"><span class="tile-label">Lignes sans poste</span><span class="tile-value ' + (r.unmapped ? 'is-warn' : 'is-green') + '">' + r.unmapped + '</span></div>';
+  }
+  V.ouverture = () => {
+    const m = modeOuverture();
+    const choix = '<div class="vues">' + [['nouveau', 'Projet nouveau'], ['existant', 'Entreprise existante']].map(([k, l]) => '<button type="button" data-ouv="' + k + '" class="' + (m === k ? 'is-active' : '') + '">' + l + '</button>').join('') + '</div>';
+    if (m === 'nouveau') {
+      return carte('Bilan d\'ouverture', choix + '<p class="note">Le modèle part d\'un bilan vide : le capital et les emprunts viennent de l\'étape Financement. Choisissez « Entreprise existante » pour reprendre la balance du dernier exercice clos.</p>') + navPas();
+    }
     const bal = H.hist.bal;
     const lignes = bal.map((b, i) => '<tr><td><input data-p="hist.bal.' + i + '.acc" data-k="txt" value="' + esc(b.acc) + '" placeholder="N°"></td>' +
       '<td><input data-p="hist.bal.' + i + '.lab" data-k="txt" value="' + esc(b.lab) + '"></td>' +
       '<td><select data-p="hist.bal.' + i + '.post" data-k="sel"><option value="">—</option>' + POSTES_BILAN.map(([c, l]) => '<option value="' + c + '"' + (b.post === c ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select></td>' +
       '<td><input class="num" data-p="hist.bal.' + i + '.solde" data-k="num" value="' + esc(enSaisie(b.solde, 'num')) + '"></td>' +
       '<td><button type="button" class="mini" data-action="supprLigne" data-i="' + i + '" title="Supprimer">×</button></td></tr>').join('');
-    const r = R.R;
-    const ecart = r.hBZ - r.hDZ;
-    const tiles = '<div class="tiles"><div class="tile"><span class="tile-label">Total actif</span><span class="tile-value">' + fNum(r.hBZ) + '</span></div>' +
-      '<div class="tile"><span class="tile-label">Total passif</span><span class="tile-value">' + fNum(r.hDZ) + '</span></div>' +
-      '<div class="tile"><span class="tile-label">Écart</span><span class="tile-value ' + (Math.abs(ecart) > 0.001 ? 'is-warn' : 'is-green') + '">' + fNum(ecart) + '</span></div>' +
-      '<div class="tile"><span class="tile-label">Lignes sans poste</span><span class="tile-value ' + (r.unmapped ? 'is-warn' : 'is-green') + '">' + r.unmapped + '</span></div></div>';
-    return carte('Balance au 31/12 du dernier exercice clos', '<p class="note">Comptes de bilan (classes 1 à 5), résultat en compte 13. Solde : <strong>débiteur +, créditeur −</strong>, dans l\'unité du modèle. Amortissements (28) et dépréciations (29, 39, 49, 59) : même poste que l\'actif concerné. Le poste est proposé d\'après le numéro de compte ; vérifiez-le.</p>' +
-      tiles + '<div class="tableau-cadre"><table class="etat saisie-tab"><thead><tr><th class="g" style="width:110px">Compte</th><th class="g">Libellé</th><th class="g" style="width:260px">Poste SYSCOHADA</th><th style="width:130px">Solde</th><th style="width:36px"></th></tr></thead><tbody>' +
-      (lignes || '<tr><td colspan="5" class="lib" style="padding:16px;color:var(--muted)">Aucune ligne. Ajoutez-en ou collez la balance ci-dessous.</td></tr>') + '</tbody></table></div>' +
-      '<div class="boutons"><button type="button" class="bouton" data-action="ajoutLigne">+ Ajouter une ligne</button><button type="button" class="bouton is-danger" data-action="viderBalance">Vider la balance</button></div>' +
-      champ('_coller', 'Coller depuis Excel : 4 colonnes (compte, libellé, poste facultatif, solde) ou 3 colonnes (compte, libellé, solde)', { k: 'zone', rows: 4, ph: '101\tCapital social\t\t-500' }) +
-      '<div class="boutons"><button type="button" class="bouton is-plein" data-action="coller">Importer les lignes collées</button></div>', { id: 'carteBalance' }) +
-      carte('Bilan d\'ouverture par masse', tableauMasses()) +
-      carte('Paramètres de l\'ouverture', '<div class="grid-4">' + Mo.LIFEP.map((c) => champ('hist.life.' + c, 'Durée résiduelle · ' + c + ' ' + Mo.LIB_BILAN[c], { k: 'int', unit: 'ans' })).join('') +
-        champ('hist.loss0', 'Déficits fiscaux reportables', { unit: H.gen.unit }) + '</div>');
+    return carte('Balance au 31/12 du dernier exercice clos', choix + '<p class="note">Comptes de bilan (classes 1 à 5), résultat en compte 13. Solde : <strong>débiteur +, créditeur −</strong>, en ' + U() + '. Le poste SYSCOHADA est proposé d\'après le numéro de compte ; vérifiez-le.</p>' +
+      champ('_coller', 'Coller depuis Excel : compte, libellé, poste (facultatif), solde', { k: 'zone', rows: 3, ph: '101\tCapital social\t\t-500' }) +
+      '<div class="boutons"><button type="button" class="bouton is-plein" data-action="coller">Importer les lignes collées</button><button type="button" class="bouton" data-action="ajoutLigne">+ Ajouter une ligne</button>' +
+      (bal.length ? '<button type="button" class="bouton is-danger" data-action="viderBalance">Vider la balance</button>' : '') + '</div>' +
+      '<div class="tiles" id="tuilesBalance">' + tuilesBalance() + '</div>' +
+      (bal.length ? '<div class="tableau-cadre"><table class="etat saisie-tab"><thead><tr><th class="g" style="width:110px">Compte</th><th class="g">Libellé</th><th class="g" style="width:260px">Poste SYSCOHADA</th><th style="width:130px">Solde</th><th style="width:36px"></th></tr></thead><tbody>' + lignes + '</tbody></table></div>' : ''),
+    { id: 'carteBalance' }) +
+      carte('Contrôle par masse', '<div id="masses">' + tableauMasses() + '</div>') +
+      plus('ouv-params', 'Durées résiduelles et déficits reportables', '<div class="grid-4">' + Mo.LIFEP.map((c) => champ('hist.life.' + c, c + ' · ' + Mo.LIB_BILAN[c], { k: 'int', unit: 'ans' })).join('') +
+        champ('hist.loss0', 'Déficits fiscaux reportables', { unit: U() }) + '</div>', 'amortissement des immobilisations d\'ouverture') + navPas();
   };
   function tableauMasses() {
     const r = R.R, B = R.BI;
@@ -318,13 +435,13 @@
       '</tbody></table></div>';
   }
 
-  V.scenarios = () => {
-    const P = [['vol', 'Ajustement des volumes'], ['price', 'Ajustement des prix de vente'], ['vcost', 'Ajustement des coûts d\'achat unitaires'], ['fix', 'Ajustement des charges de structure et de personnel'],
-      ['capex', 'Ajustement des investissements'], ['rate', 'Écart de taux d\'intérêt des dettes (points)']];
-    return carte('Jeux d\'hypothèses', '<p class="note">Variations relatives appliquées aux hypothèses de base, en %. Vide = 0. Le scénario actif se choisit dans le panneau de droite ; l\'export Excel conserve les trois jeux et le sélecteur.</p>' +
-      '<div class="tableau-cadre"><table class="etat saisie-tab"><thead><tr><th class="g">Paramètre</th><th>1 · Base</th><th>2 · Bas</th><th>3 · Haut</th></tr></thead><tbody>' +
+  const vueScenarios = () => {
+    const P = [['vol', 'Volumes'], ['price', 'Prix de vente'], ['vcost', 'Coûts d\'achat unitaires'], ['fix', 'Charges de structure et personnel'],
+      ['capex', 'Investissements'], ['rate', 'Taux d\'intérêt des emprunts (écart en points)']];
+    return '<p class="note">Variations appliquées aux hypothèses de base, en %. Vide = 0. Le scénario affiché se choisit dans le panneau de droite ; l\'Excel exporté garde les trois jeux et le sélecteur.</p>' +
+      '<div class="tableau-cadre"><table class="etat saisie-tab"><thead><tr><th class="g">Paramètre</th><th>Base</th><th>Bas</th><th>Haut</th></tr></thead><tbody>' +
       P.map(([k, l]) => '<tr><td class="lib">' + l + '</td>' + [0, 1, 2].map((j) => '<td style="width:120px"><input class="num" data-p="scen.sc.' + k + '.' + j + '" data-k="pct" value="' + esc(enSaisie(H.scen.sc[k][j], 'pct')) + '" placeholder="0"></td>').join('') + '</tr>').join('') +
-      '</tbody></table></div>');
+      '</tbody></table></div>';
   };
 
   /* ---- États ---- */
@@ -409,44 +526,38 @@
       ], { total: true }) + '<p class="note">FTDE = résultat d\'exploitation × (1 − IS) + dotations nettes (RL, reprise TJ) − variation du BFR + flux d\'investissement. Actualisation en fin d\'exercice ; le TRI affiche « n.d. » sans changement de signe des flux.</p>';
     },
   };
-  V.etats = () => {
-    const vues = ['CR', 'Bilan', 'TFT', 'Ratios', 'Valorisation'];
-    const lib = { CR: 'Compte de résultat', Bilan: 'Bilan', TFT: 'Flux de trésorerie', Ratios: 'Ratios', Valorisation: 'Valorisation' };
-    return '<div class="block-head"><div class="vues" id="vuesEtats">' + vues.map((v) => '<button type="button" data-etat="' + v + '" class="' + (UI.etat === v ? 'is-active' : '') + '">' + lib[v] + '</button>').join('') + '</div>' +
-      '<span class="chips"><span class="chip">' + esc(H.gen.unit || 'M FCFA') + '</span><span class="chip is-accent">Scénario ' + ['base', 'bas', 'haut'][R.sel - 1] + '</span></span></div>' +
-      '<div id="etatCorps">' + ETATS[UI.etat]() + '</div>';
-  };
-  V.controles = () => {
+  const vueControles = () => {
     const grp = {};
     for (const c of R.checks) (grp[c.groupe] = grp[c.groupe] || []).push(c);
     const ok = R.master === 0;
     return '<div class="bandeau ' + (ok ? 'is-green' : 'is-warn') + '">' + (ok ? 'Contrôle maître à zéro : les ' + R.checks.length + ' contrôles bloquants sont satisfaits.' : 'Contrôle maître ≠ 0 : ' + R.checks.filter((c) => c.ecart).length + ' contrôle(s) en écart. Ne pas diffuser en l\'état.') + '</div>' +
-      carte('Contrôles bloquants', '<div class="tableau-cadre"><table class="etat"><thead><tr><th class="g">Groupe</th><th class="g">Contrôle</th><th>Écart absolu</th><th>Statut</th></tr></thead><tbody>' +
-        Object.entries(grp).map(([g, cs]) => cs.map((c, i) => '<tr><td class="lib" style="min-width:90px;color:var(--muted)">' + (i ? '' : esc(g)) + '</td><td class="lib">' + esc(c.libelle) + '</td><td class="v">' + fNum(c.brut) + '</td><td class="' + (c.ecart ? 'ko' : 'ok') + '">' + (c.ecart ? 'ÉCART' : 'OK') + '</td></tr>').join('')).join('') +
-        '</tbody></table></div><p class="note">Le classeur exporté contient aussi les 56 contrôles d\'ouverture des corkscrews (solde d\'ouverture = clôture précédente), vrais par construction ici.</p>') +
-      carte('Alertes métier (non bloquantes)', '<div class="tableau-cadre"><table class="etat"><thead><tr><th class="g">Alerte</th><th>Périodes</th></tr></thead><tbody>' +
-        R.alertes.map((a) => '<tr><td class="lib">' + esc(a.libelle) + '</td><td class="' + (a.n ? 'ko' : 'ok') + '" style="text-align:right">' + (a.n ? a.n : '–') + '</td></tr>').join('') + '</tbody></table></div>');
+      '<div class="tableau-cadre"><table class="etat"><thead><tr><th class="g">Groupe</th><th class="g">Contrôle</th><th>Écart absolu</th><th>Statut</th></tr></thead><tbody>' +
+      Object.entries(grp).map(([g, cs]) => cs.map((c, i) => '<tr><td class="lib" style="min-width:90px;color:var(--muted)">' + (i ? '' : esc(g)) + '</td><td class="lib">' + esc(c.libelle) + '</td><td class="v">' + fNum(c.brut) + '</td><td class="' + (c.ecart ? 'ko' : 'ok') + '">' + (c.ecart ? 'ÉCART' : 'OK') + '</td></tr>').join('')).join('') +
+      '</tbody></table></div>' +
+      '<div class="tableau-cadre"><table class="etat"><thead><tr><th class="g">Alerte métier (non bloquante)</th><th>Exercices</th></tr></thead><tbody>' +
+      R.alertes.map((a) => '<tr><td class="lib">' + esc(a.libelle) + '</td><td class="' + (a.n ? 'ko' : 'ok') + '" style="text-align:right">' + (a.n ? a.n : '–') + '</td></tr>').join('') + '</tbody></table></div>';
   };
+  const RES = [['CR', 'Compte de résultat'], ['Bilan', 'Bilan'], ['TFT', 'Flux de trésorerie'], ['Ratios', 'Ratios'], ['Valorisation', 'Valorisation'], ['Scenarios', 'Scénarios'], ['Controles', 'Contrôles']];
+  const corpsResultat = () => (UI.etat === 'Scenarios' ? vueScenarios() : UI.etat === 'Controles' ? vueControles() : ETATS[UI.etat]());
+  V.resultats = () => '<div class="block-head"><div class="vues" id="vuesEtats">' + RES.map(([v, l]) => '<button type="button" data-etat="' + v + '" class="' + (UI.etat === v ? 'is-active' : '') + '">' + l +
+      (v === 'Controles' ? '<span class="pastille' + (R.master === 0 ? '' : ' is-warn') + '"></span>' : '') + '</button>').join('') + '</div>' +
+    '<span class="chips"><span class="chip">' + U() + '</span><span class="chip is-accent">Scénario ' + ['base', 'bas', 'haut'][R.sel - 1] + '</span></span></div>' +
+    '<div id="etatCorps" class="pile">' + corpsResultat() + '</div>';
 
   /* ---- Panneau de droite ---- */
   function aside() {
     const ok = R.master === 0;
-    const K = R.KPI;
-    const u = esc(H.gen.unit || 'M FCFA');
-    const lig = (l, v, cls = '') => '<div class="result-row ' + cls + '"><span>' + l + '</span><span>' + v + '</span></div>';
-    return '<h2>Modèle · ' + esc(H.gen.name || 'sans nom') + '</h2>' +
-      (H._demo ? '<span class="chip is-amber" style="justify-self:start">Jeu fictif de démonstration</span>' : '') +
+    const M = modele();
+    const lig = (k) => { const [l, f, alerte] = KPIS[k]; return '<div class="result-row' + (alerte && alerte() ? ' is-warn' : '') + '"><span>' + l + '</span><span>' + f() + '</span></div>'; };
+    return '<div class="aside-tete"><h2>' + esc(H.gen.name || 'Nouveau modèle') + '</h2><span class="chips"><span class="chip is-accent">' + M.nom + '</span>' + (H._demo ? '<span class="chip is-amber">données fictives</span>' : '') + '</span></div>' +
       '<div class="vues" id="vuesScen">' + ['Base', 'Bas', 'Haut'].map((s, i) => '<button type="button" data-scen="' + (i + 1) + '" class="' + (R.sel === i + 1 ? 'is-active' : '') + '">' + s + '</button>').join('') + '</div>' +
-      '<div class="result-hero"><span class="result-hero-sub">Contrôle maître (0 = OK)</span><div class="result-hero-row"><span class="result-hero-value' + (ok ? '' : ' is-warn') + '">' + (ok ? '0' : fNum(R.master)) + '</span>' +
-      '<span class="chip ' + (ok ? 'is-green' : 'is-warn') + '">' + (ok ? 'OK' : 'ÉCART') + '</span>' + (R.nAlertes ? '<span class="chip is-amber">' + R.nAlertes + ' alerte' + (R.nAlertes > 1 ? 's' : '') + '</span>' : '') + '</div></div>' +
-      '<div class="result-rows">' + lig('CA cumulé', fNum(K.ca)) + lig('EBE cumulé', fNum(K.ebe)) + lig('Marge d\'EBE moyenne', fPct(K.marge_ebe)) + lig('Résultat net cumulé', fNum(K.rn), K.rn < 0 ? 'is-warn' : '') +
-      lig('Trésorerie nette minimale', fNum(K.tn_min), K.tn_min < 0 ? 'is-warn' : '') + lig('DSCR minimum', fX(K.dscr_min), K.dscr_min && H.fin.cov_dscr && K.dscr_min < H.fin.cov_dscr ? 'is-amber' : '') +
-      lig('Valeur d\'entreprise', fNum(K.ev)) + lig('TRI projet', K.irr_p === null ? 'n.d.' : fPct(K.irr_p)) + lig('TRI actionnaire', K.irr_e === null ? 'n.d.' : fPct(K.irr_e)) + '</div>' +
-      '<span class="result-hero-sub">Montants en ' + u + '.</span>' +
+      '<div class="result-hero"><span class="result-hero-sub">Contrôle maître</span><div class="result-hero-row"><span class="result-hero-value' + (ok ? '' : ' is-warn') + '">' + (ok ? '0' : fNum(R.master)) + '</span>' +
+      '<span class="chip ' + (ok ? 'is-green' : 'is-warn') + '">' + (ok ? 'modèle équilibré' : 'écart à corriger') + '</span>' + (R.nAlertes ? '<span class="chip is-amber">' + R.nAlertes + ' alerte' + (R.nAlertes > 1 ? 's' : '') + '</span>' : '') + '</div></div>' +
+      '<div class="result-rows">' + M.kpi.map(lig).join('') + '</div>' +
+      '<span class="result-hero-sub">Montants en ' + U() + ' · scénario ' + ['base', 'bas', 'haut'][R.sel - 1] + '</span>' +
       '<button type="button" class="cta" data-action="exporter">Exporter le modèle Excel</button>' +
-      '<div class="boutons"><button type="button" class="bouton is-petit" data-action="demo">Jeu de démonstration</button><button type="button" class="bouton is-petit is-danger" data-action="vider">Vider</button>' +
-      '<button type="button" class="bouton is-petit" data-action="sauverJson">Sauver .json</button><label class="bouton is-petit" style="position:relative;overflow:hidden">Charger .json<input type="file" accept=".json,application/json" data-action="chargerJson" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label></div>' +
-      '<p class="note">Les hypothèses restent dans ce navigateur (stockage local). L\'export Excel est le gabarit FAST complet : 24 onglets, formules vivantes, 90 contrôles.</p>';
+      '<div class="liens"><button type="button" data-action="demo">Démonstration</button><button type="button" data-action="sauverJson">Sauvegarder</button>' +
+      '<label>Ouvrir<input type="file" accept=".json,application/json" data-action="chargerJson"></label><button type="button" data-action="vider">Nouveau</button></div>';
   }
 
   /* ------------------------------------------------------------------ */
@@ -455,8 +566,8 @@
   function sousVues() {
     const el = $('#sousVues');
     if (UI.outil === 'construire') {
-      el.innerHTML = VUES_C.map(([k, l]) => '<button type="button" role="tab" data-vue="' + k + '" class="' + (UI.vueC === k ? 'is-active' : '') + '">' + l +
-        (k === 'controles' ? '<span class="pastille' + (R.master === 0 ? '' : ' is-warn') + '"></span>' : '') + '</button>').join('');
+      el.innerHTML = VUES_C.map(([k, l]) => '<button type="button" role="tab" data-vue="' + k + '" class="' + (UI.vueC === k ? 'is-active' : '') + (k === 'resultats' ? ' is-res' : '') + '">' + l +
+        (k === 'resultats' ? '<span class="pastille' + (R.master === 0 ? '' : ' is-warn') + '"></span>' : '') + '</button>').join('');
     } else {
       const n = REV.A ? Rv.synthese(REV.A).actifs.length : 0;
       el.innerHTML = [['depot', 'Dépôt'], ['synthese', 'Synthèse'], ['registre', 'Registre' + (REV.A ? ' · ' + n : '')], ['chaleur', 'Carte de chaleur']]
@@ -470,20 +581,12 @@
   function rafraichirSorties() {
     // après une saisie : on ne reconstruit pas les champs (le focus reste), seulement les sorties
     $('#construireAside').innerHTML = aside();
-    if (UI.vueC === 'etats') { const c = $('#etatCorps'); if (c) c.innerHTML = ETATS[UI.etat](); }
-    if (UI.vueC === 'controles') $('#construireMain').innerHTML = V.controles();
-    if (UI.vueC === 'historique') {
-      const t = $('#carteBalance .tiles');
-      if (t) {
-        const r = R.R, e = r.hBZ - r.hDZ;
-        t.innerHTML = '<div class="tile"><span class="tile-label">Total actif</span><span class="tile-value">' + fNum(r.hBZ) + '</span></div><div class="tile"><span class="tile-label">Total passif</span><span class="tile-value">' + fNum(r.hDZ) + '</span></div>' +
-          '<div class="tile"><span class="tile-label">Écart</span><span class="tile-value ' + (Math.abs(e) > 0.001 ? 'is-warn' : 'is-green') + '">' + fNum(e) + '</span></div><div class="tile"><span class="tile-label">Lignes sans poste</span><span class="tile-value ' + (r.unmapped ? 'is-warn' : 'is-green') + '">' + r.unmapped + '</span></div>';
-      }
-      const m = $('#construireMain').querySelectorAll('.card-block')[1];
-      if (m) m.querySelector('.tableau-cadre').outerHTML = tableauMasses();
+    if (UI.vueC === 'resultats' && UI.etat !== 'Scenarios') { const c = $('#etatCorps'); if (c) c.innerHTML = corpsResultat(); }
+    if (UI.vueC === 'ouverture') {
+      const t = $('#tuilesBalance'); if (t) t.innerHTML = tuilesBalance();
+      const m = $('#masses'); if (m) m.innerHTML = tableauMasses();
     }
-    const p = $('#sousVues .pastille');
-    if (p) p.classList.toggle('is-warn', R.master !== 0);
+    document.querySelectorAll('.pastille').forEach((p) => p.classList.toggle('is-warn', R.master !== 0));
   }
   let minuteur = null;
   function recalculer(complet) {
@@ -491,7 +594,7 @@
     minuteur = setTimeout(() => {
       R = Mo.calculer(H);
       persister();
-      if (complet) rendreConstruire(); else rafraichirSorties();
+      if (complet) { rendreConstruire(); sousVues(); } else rafraichirSorties();
     }, complet ? 0 : 90);
   }
   function rendre() {
@@ -504,6 +607,11 @@
     dl.disabled = UI.outil === 'revoir' && !REV.A;
     dl.title = UI.outil === 'construire' ? 'Exporter le modèle Excel (gabarit FAST)' : 'Exporter le registre des constats (Excel)';
   }
+  function allerA(vue) {
+    UI.vueC = vue;
+    rendre();
+    window.scrollTo({ top: 0 });
+  }
 
   /* ------------------------------------------------------------------ */
   /* Événements de l'outil 01                                             */
@@ -515,6 +623,13 @@
     if (!p || p === '_coller') return;
     const k = t.dataset.k;
     if (k === 'bool') return;
+    if (p === '_unite') {
+      const f = +t.value;
+      H.gen.factor = f;
+      H.gen.unit = (f === 1e6 ? 'M ' : f === 1e3 ? 'k ' : '') + (H.gen.cur || 'FCFA');
+      recalculer(true);
+      return;
+    }
     if (t.dataset.i !== undefined) {
       const v = lireSaisie(t.value, k);
       if (v === undefined) return;
@@ -539,17 +654,47 @@
       }
       if (/^hist\.bal\.\d+\.post$/.test(p)) delete H.hist.bal[+p.split('.')[2]]._auto;
     }
-    recalculer(/^temps\.(year0|horizon)$/.test(p) && false);
+    recalculer(false);
   });
   main.addEventListener('change', (e) => {
     const t = e.target;
-    if (t.dataset.k === 'bool') { ecrirePath(t.dataset.p, t.checked ? 1 : 0); recalculer(true); return; }
-    if (/^temps\.(year0|horizon)$/.test(t.dataset.p || '') || /\.(name|vunit)$/.test(t.dataset.p || '') || t.dataset.p === 'gen.unit') recalculer(true);
+    const p = t.dataset.p || '';
+    if (t.dataset.k === 'bool') { ecrirePath(p, t.checked ? 1 : 0); recalculer(true); return; }
+    // libellés et unités affichés dans les titres : on redessine l'étape une fois la saisie terminée
+    if (/^temps\.(year0|horizon)$/.test(p) || /\.(name|vunit|rev|buy)$/.test(p) || p === 'gen.cur') {
+      if (p === 'gen.cur') H.gen.unit = (+H.gen.factor === 1e6 ? 'M ' : +H.gen.factor === 1e3 ? 'k ' : '') + (H.gen.cur || 'FCFA');
+      recalculer(true);
+    }
   });
+  main.addEventListener('toggle', (e) => {
+    const d = e.target;
+    if (d.dataset && d.dataset.d) (d.open ? UI.det.add(d.dataset.d) : UI.det.delete(d.dataset.d));
+  }, true);
   main.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-action],[data-etat]');
+    const b = e.target.closest('[data-action],[data-etat],[data-aller],[data-modele],[data-ouv]');
     if (!b) return;
     if (b.dataset.etat) { UI.etat = b.dataset.etat; rendreConstruire(); return; }
+    if (b.dataset.aller) { allerA(b.dataset.aller); return; }
+    if (b.dataset.modele) {
+      const k = b.dataset.modele;
+      if (k === (H.modele || 'generique')) return;
+      const saisi = H.sect.act.some((A) => A.price || aDesMontants(A.vol)) || H.sect.comp.some((K) => aDesMontants(K.capex));
+      if (saisi && !(await demander('Passer au modèle « ' + MODELES[k].nom + ' » ? Les libellés, postes et composants sont remplacés ; les montants saisis sont conservés.', { ok: 'Changer de modèle' }))) return;
+      appliquerModele(k);
+      recalculer(true);
+      toast('Modèle « ' + MODELES[k].nom + ' » appliqué.');
+      return;
+    }
+    if (b.dataset.ouv) {
+      const m = b.dataset.ouv;
+      if (m === 'nouveau' && H.hist.bal.length) {
+        if (!(await demander('Passer en projet nouveau vide la balance d\'ouverture (' + H.hist.bal.length + ' lignes). Continuer ?', { ok: 'Vider et continuer' }))) return;
+        H.hist.bal = [];
+      }
+      H.hist.mode = m;
+      recalculer(true);
+      return;
+    }
     const a = b.dataset.action, p = b.dataset.p;
     if (a === 'recopier') {
       const arr = lirePath(p);
@@ -568,6 +713,47 @@
     } else if (a === 'effacer') {
       const arr = lirePath(p);
       for (let i = 0; i < arr.length; i++) arr[i] = null;
+      recalculer(true);
+    } else if (a === 'assistant') {
+      const A = H.sect.act[+b.dataset.i];
+      const energie = modele().assistant === 'energie';
+      const r = await demander(energie ? 'Volumes vendus = puissance × 8 760 heures × facteur de charge, à partir du début d\'exploitation (' + H.temps.cod + ').'
+        : 'Volumes vendus = capacité annuelle × taux d\'utilisation, à partir du début d\'exploitation (' + H.temps.cod + ').', {
+        champs: energie ? [['Puissance installée (MW)', ''], ['Facteur de charge (%)', '']] : [['Capacité annuelle (' + (A.vunit || 'unités') + ')', ''], ['Taux d\'utilisation (%)', '']],
+        ok: 'Calculer les volumes',
+      });
+      if (!r) return;
+      const x = lireSaisie(r[0], 'num'), taux = lireSaisie(r[1], 'pct');
+      if (!x || !taux) return toast('Renseignez les deux valeurs.');
+      const debut = Math.max(0, (+H.temps.cod || 0) - (+H.temps.year0 || 0));
+      A.vol = A.vol.map((v, i) => (i < debut ? null : x * taux * (energie ? 8760 : 1)));
+      if (energie && !A.vunit) A.vunit = 'MWh';
+      recalculer(true);
+      toast('Volumes calculés de ' + (+H.temps.year0 + debut) + ' à ' + (+H.temps.year0 + Mo.N - 1) + '. Ajustez-les librement (montée en charge, arrêts).');
+    } else if (a === 'ajoutAct') {
+      const A = H.sect.act.find((x) => !+x.on);
+      if (A) { A.on = 1; recalculer(true); }
+    } else if (a === 'retirerAct') {
+      H.sect.act[+b.dataset.i].on = 0;
+      recalculer(true);
+      toast('Activité retirée du calcul ; ses saisies sont conservées.');
+    } else if (a === 'ajoutComp') {
+      const K = H.sect.comp.find((x) => !compVisible(x));
+      if (K) { K._vis = 1; recalculer(true); }
+    } else if (a === 'retirerComp') {
+      const K = H.sect.comp[+b.dataset.i];
+      if ((aDesMontants(K.capex) || K.life) && !(await demander('Retirer le composant « ' + (K.name || b.dataset.i) + ' » et effacer ses investissements ?', { ok: 'Retirer' }))) return;
+      Object.assign(K, { name: '', life: null, _vis: 0 });
+      K.capex = K.capex.map(() => null);
+      recalculer(true);
+    } else if (a === 'ajoutDette') {
+      const D = H.fin.dette.find((x, i) => !detteVisible(x, i));
+      if (D) { D._vis = 1; recalculer(true); }
+    } else if (a === 'retirerDette') {
+      const D = H.fin.dette[+b.dataset.i];
+      if ((aDesMontants(D.draw) || D.rate) && !(await demander('Retirer l\'emprunt « ' + (D.name || b.dataset.i) + ' » et effacer ses tirages ?', { ok: 'Retirer' }))) return;
+      Object.assign(D, { name: '', rate: null, start: null, n: null, _vis: 0 });
+      D.draw = D.draw.map(() => null);
       recalculer(true);
     } else if (a === 'ajoutLigne') {
       H.hist.bal.push({ acc: '', lab: '', post: '', solde: null });
@@ -614,10 +800,12 @@
     if (a === 'exporter') exporterModele();
     else if (a === 'demo') {
       if (!(await demander('Charger le jeu de démonstration ? Les hypothèses actuelles seront remplacées par des données fictives.', { ok: 'Charger' }))) return;
-      H = Mo.hypothesesDemo(); H._demo = true; recalculer(true); toast('Jeu de démonstration chargé (données fictives).');
+      H = Mo.hypothesesDemo(); H._demo = true; H.modele = 'generique'; H.hist.mode = 'existant';
+      UI.vueC = 'resultats'; UI.etat = 'CR';
+      recalculer(true); toast('Jeu de démonstration chargé (données fictives).');
     } else if (a === 'vider') {
-      if (!(await demander('Vider toutes les hypothèses ?', { ok: 'Vider' }))) return;
-      H = Mo.hypothesesVierges(); recalculer(true);
+      if (!(await demander('Commencer un nouveau modèle ? Toutes les hypothèses seront effacées.', { ok: 'Nouveau modèle' }))) return;
+      H = Mo.hypothesesVierges(); UI.vueC = 'projet'; recalculer(true);
     } else if (a === 'sauverJson') {
       telecharger(new TextEncoder().encode(JSON.stringify(H, null, 1)), 'hypotheses_' + nomFichier() + '.json', 'application/json');
     }
@@ -651,12 +839,24 @@
   /* ------------------------------------------------------------------ */
   /* Outil 02 : revoir                                                    */
   /* ------------------------------------------------------------------ */
-  const REV = { fichier: '', C: null, A: null, finalite: 'Pilotage interne', externe: false, ajout: false };
+  const REV = { fichier: '', C: null, A: null, finalite: 'Pilotage interne', externe: false, ajout: false, secteur: 'generique' };
+  /* Points économiques à confirmer (axe 4) : communs, puis propres au secteur. */
+  const QUESTIONS_SECTEUR = {
+    generique: [],
+    distribution: ['La marge commerciale est-elle cohérente avec le format (gros, détail) et l\'enseigne ?', 'La rotation des stocks est-elle réaliste au regard des délais d\'approvisionnement ?',
+      'Les ventes par point de vente sont-elles étayées (surface, fréquentation, panier moyen) ?'],
+    energie: ['La production vendue découle-t-elle d\'une puissance, d\'un facteur de charge et d\'une disponibilité justifiés ?', 'Le tarif correspond-il au contrat d\'achat d\'électricité (indexation, durée, devise) ?',
+      'Le DSCR respecte-t-il le covenant sur toute la durée de la dette, y compris en scénario bas ?', 'L\'exploitation-maintenance et le renouvellement des équipements sont-ils prévus ?'],
+    industrie: ['Le volume produit reste-t-il sous la capacité installée ?', 'Le coût matière et les rendements sont-ils étayés (fiches techniques, historique) ?',
+      'Les investissements de maintien sont-ils prévus au-delà de l\'investissement initial ?'],
+  };
   const FINALITES = [['Pilotage interne', false], ['Dossier bancaire (prêteur)', true], ['Levée de fonds (investisseur)', true], ['Évaluation', true], ['Étude de faisabilité', false]];
   const VR = {};
   VR.depot = () => {
     const ctx = carte('Contexte de la revue', '<div class="grid-2"><label class="field"><span class="field-label">Finalité du modèle revu</span><span class="saisie"><select id="revFinalite">' +
       FINALITES.map(([f]) => '<option' + (REV.finalite === f ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</select></span><span class="field-hint">Un usage externe durcit les constats SYSCOHADA (majeur → critique).</span></label>' +
+      '<label class="field"><span class="field-label">Secteur du modèle revu</span><span class="saisie"><select id="revSecteur">' +
+      Object.entries(MODELES).map(([k, m]) => '<option value="' + k + '"' + (REV.secteur === k ? ' selected' : '') + '>' + m.nom + '</option>').join('') + '</select></span><span class="field-hint">Ajoute à la synthèse les points économiques propres au secteur.</span></label>' +
       '<div class="field"><span class="field-label">Confidentialité</span><p class="note">Le classeur est lu dans ce navigateur, sans envoi ni copie. Il n\'est jamais modifié.</p></div></div>');
     const depot = '<label class="depot" id="depot"><input type="file" id="revFichier" accept=".xlsx,.xlsm"><strong>' + (REV.A ? 'Déposer un autre classeur' : 'Déposer un classeur à revoir') + '</strong>' +
       '<span>Glissez un fichier .xlsx ou .xlsm ici, ou cliquez pour le choisir.</span></label>';
@@ -678,7 +878,7 @@
     const QUESTIONS = ['La croissance du chiffre d\'affaires est-elle justifiée par un inducteur (marché, capacité, prix) ?', 'Les marges sont-elles cohérentes avec des comparables du secteur ?',
       'Les investissements couvrent-ils au moins le renouvellement (investissements / dotations ≥ 1 à maturité) ?', 'Les délais de BFR (clients, stocks, fournisseurs) sont-ils réalistes pour le secteur et le pays ?',
       'Les taux fiscaux sont-ils sourcés (CGI, loi de finances) et l\'impôt minimum pris en compte ?', 'Le CMPC est-il cohérent avec le pays et le secteur (voir wacc43) ? Le poids de la valeur terminale est-il raisonnable ?',
-      'Les hypothèses de financement (taux, différés, covenants) correspondent-elles aux term sheets ?'];
+      'Les hypothèses de financement (taux, différés, covenants) correspondent-elles aux term sheets ?', ...QUESTIONS_SECTEUR[REV.secteur]];
     REV.cases = REV.cases || {};
     return '<div class="verdict is-' + S.ton + '"><span class="eyebrow">Verdict · ' + esc(REV.finalite) + '</span><span class="titre">' + esc(S.verdict) + '</span>' +
       '<p class="note">' + S.nb.Critique + ' critique(s), ' + S.nb.Majeur + ' majeur(s), ' + S.nb.Mineur + ' mineur(s), ' + S.nb.Observation + ' observation(s)' +
@@ -764,7 +964,8 @@
     else if (t.id === 'revFinalite') {
       REV.finalite = t.value; REV.externe = FINALITES.find(([f]) => f === t.value)[1];
       if (REV.C) { relancer(); toast('Revue relancée pour : ' + t.value + '.'); sousVues(); rendreRevoir(); }
-    } else if (t.dataset.filtre && t.dataset.filtre !== 'q') { UI.filtre[t.dataset.filtre] = t.value; rendreRevoir(); }
+    } else if (t.id === 'revSecteur') { REV.secteur = t.value; REV.cases = {}; }
+    else if (t.dataset.filtre && t.dataset.filtre !== 'q') { UI.filtre[t.dataset.filtre] = t.value; rendreRevoir(); }
     else if (t.dataset.sev) { const s = REV.A.signaux.find((x) => x.id === t.dataset.sev); s.sev = t.value; sousVues(); rendreRevoir(); }
     else if (t.dataset.case !== undefined) { REV.cases[t.dataset.case] = t.checked; }
   });
