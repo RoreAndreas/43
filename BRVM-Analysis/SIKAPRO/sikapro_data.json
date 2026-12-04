@@ -1,6 +1,6 @@
 {
-    "last_update": "2026-12-04 16:37:50",
-    "count": 3,
+    "last_update": "2026-12-04 23:31:07",
+    "count": 5,
     "data": [
         {
             "ticker": "PRSC",
@@ -79,8 +79,8 @@
             }
         },
         {
-            "ticker": "ETIT",
-            "nom_societe": "ETIT",
+            "ticker": "UNXC",
+            "nom_societe": "UNXC",
             "presentation": null,
             "cours_bas_1mois": null,
             "cours_bas_1mois_str": null,
@@ -88,7 +88,7 @@
             "cours_haut_1mois_str": null,
             "haut_52sem": null,
             "bas_52sem": null,
-            "url": "https://pro.sikafinance.com/fiche/ETIT.tg",
+            "url": "https://pro.sikafinance.com/fiche/UNXC.ci",
             "nombre_titres": null,
             "capitalisation_mxof": null,
             "beta_1an": null,
@@ -102,10 +102,10 @@
             "consensus_reco": null,
             "objectif_cours": null,
             "potentiel_pct": null,
-            "resultat_net_annuel": 345523.0,
-            "capitaux_propres": 1597846.0,
-            "dette_nette_annuelle": null,
-            "chiffre_affaires_annuel": 1424261.0,
+            "resultat_net_annuel": -624.0,
+            "capitaux_propres": 24619.0,
+            "dette_nette_annuelle": -3445.0,
+            "chiffre_affaires_annuel": 29032.0,
             "finances": {
                 "annees": [
                     2023,
@@ -113,14 +113,90 @@
                     2025
                 ],
                 "chiffre_affaires": {
-                    "2023": 1251677.0,
-                    "2024": 1268402.0,
-                    "2025": 1424261.0
+                    "2023": 29687.0,
+                    "2024": 27333.0,
+                    "2025": 29032.0
                 },
                 "ebit": {
-                    "2023": null,
-                    "2024": 399399.0,
-                    "2025": 465618.0
+                    "2023": -1805.0,
+                    "2024": null,
+                    "2025": -424.0
+                },
+                "ebitda": {
+                    "2023": 326.0,
+                    "2024": null,
+                    "2025": 1127.0
+                },
+                "charges_exploitation": {
+                    "2023": 31492.0,
+                    "2024": null,
+                    "2025": 29456.0
+                },
+                "resultat_net": {
+                    "2023": -2035.0,
+                    "2024": -2218.0,
+                    "2025": -624.0
+                },
+                "capitaux_propres": {
+                    "2023": 17800.0,
+                    "2024": null,
+                    "2025": 24619.0
+                },
+                "dette_nette": {
+                    "2023": 4.0,
+                    "2024": null,
+                    "2025": -3445.0
+                },
+                "tresorerie": {
+                    "2023": 1217.0,
+                    "2024": null,
+                    "2025": 3814.0
+                }
+            }
+        },
+        {
+            "ticker": "BOAS",
+            "nom_societe": "BOAS",
+            "presentation": null,
+            "cours_bas_1mois": null,
+            "cours_bas_1mois_str": null,
+            "cours_haut_1mois": null,
+            "cours_haut_1mois_str": null,
+            "haut_52sem": null,
+            "bas_52sem": null,
+            "url": "https://pro.sikafinance.com/fiche/BOAS.sn",
+            "nombre_titres": null,
+            "capitalisation_mxof": null,
+            "beta_1an": null,
+            "rsi_14": null,
+            "mm_20": null,
+            "mm_50": null,
+            "mm_200": null,
+            "perf_ytd_pct": null,
+            "perf_1an_pct": null,
+            "consensus_note": null,
+            "consensus_reco": null,
+            "objectif_cours": null,
+            "potentiel_pct": null,
+            "resultat_net_annuel": 21905.0,
+            "capitaux_propres": 96526.0,
+            "dette_nette_annuelle": null,
+            "chiffre_affaires_annuel": 51926.0,
+            "finances": {
+                "annees": [
+                    2023,
+                    2024,
+                    2025
+                ],
+                "chiffre_affaires": {
+                    "2023": 45426.0,
+                    "2024": 49666.0,
+                    "2025": 51926.0
+                },
+                "ebit": {
+                    "2023": 17904.0,
+                    "2024": 22673.0,
+                    "2025": 24723.0
                 },
                 "ebitda": {
                     "2023": null,
@@ -128,19 +204,19 @@
                     "2025": null
                 },
                 "charges_exploitation": {
-                    "2023": null,
-                    "2024": 672571.0,
-                    "2025": 688426.0
+                    "2023": 23452.0,
+                    "2024": 19688.0,
+                    "2025": 29069.0
                 },
                 "resultat_net": {
-                    "2023": 246811.0,
-                    "2024": 299706.0,
-                    "2025": 345523.0
+                    "2023": 17022.0,
+                    "2024": 19984.0,
+                    "2025": 21905.0
                 },
                 "capitaux_propres": {
-                    "2023": 1029618.0,
-                    "2024": 1133230.0,
-                    "2025": 1597846.0
+                    "2023": 76637.0,
+                    "2024": 88621.0,
+                    "2025": 96526.0
                 },
                 "dette_nette": {
                     "2023": null,
@@ -148,9 +224,85 @@
                     "2025": null
                 },
                 "tresorerie": {
+                    "2023": 39652.0,
+                    "2024": 50780.0,
+                    "2025": 43781.0
+                }
+            }
+        },
+        {
+            "ticker": "CBIBF",
+            "nom_societe": "CBIBF",
+            "presentation": null,
+            "cours_bas_1mois": null,
+            "cours_bas_1mois_str": null,
+            "cours_haut_1mois": null,
+            "cours_haut_1mois_str": null,
+            "haut_52sem": null,
+            "bas_52sem": null,
+            "url": "https://pro.sikafinance.com/fiche/CBIBF.bf",
+            "nombre_titres": null,
+            "capitalisation_mxof": null,
+            "beta_1an": null,
+            "rsi_14": null,
+            "mm_20": null,
+            "mm_50": null,
+            "mm_200": null,
+            "perf_ytd_pct": null,
+            "perf_1an_pct": null,
+            "consensus_note": null,
+            "consensus_reco": null,
+            "objectif_cours": null,
+            "potentiel_pct": null,
+            "resultat_net_annuel": 65495.0,
+            "capitaux_propres": 330548.0,
+            "dette_nette_annuelle": null,
+            "chiffre_affaires_annuel": 138986.0,
+            "finances": {
+                "annees": [
+                    2023,
+                    2024,
+                    2025
+                ],
+                "chiffre_affaires": {
+                    "2023": 129203.0,
+                    "2024": 130987.0,
+                    "2025": 138986.0
+                },
+                "ebit": {
+                    "2023": 69257.0,
+                    "2024": 47755.0,
+                    "2025": 71959.0
+                },
+                "ebitda": {
                     "2023": null,
-                    "2024": 3217573.0,
-                    "2025": 3280341.0
+                    "2024": 88269.0,
+                    "2025": 88412.0
+                },
+                "charges_exploitation": {
+                    "2023": 36366.0,
+                    "2024": 42761.0,
+                    "2025": 50574.0
+                },
+                "resultat_net": {
+                    "2023": 64247.0,
+                    "2024": 47937.0,
+                    "2025": 65495.0
+                },
+                "capitaux_propres": {
+                    "2023": 271865.0,
+                    "2024": 287734.0,
+                    "2025": 330548.0
+                },
+                "dette_nette": {
+                    "2023": null,
+                    "2024": null,
+                    "2025": null
+                },
+                "tresorerie": {
+                    "2023": 57740.0,
+                    "2024": 159613.0,
+                    "2025": 151535.0
                 }
             }
         },
