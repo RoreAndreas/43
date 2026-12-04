@@ -1,6 +1,6 @@
 {
-    "last_update": "2026-12-03 09:46:11",
-    "count": 2,
+    "last_update": "2026-12-04 07:01:10",
+    "count": 3,
     "data": [
         {
             "ticker": "PRSC",
@@ -79,8 +79,8 @@
             }
         },
         {
-            "ticker": "SMBC",
-            "nom_societe": "SMBC",
+            "ticker": "CFAC",
+            "nom_societe": "CFAC",
             "presentation": null,
             "cours_bas_1mois": null,
             "cours_bas_1mois_str": null,
@@ -88,7 +88,7 @@
             "cours_haut_1mois_str": null,
             "haut_52sem": null,
             "bas_52sem": null,
-            "url": "https://pro.sikafinance.com/fiche/SMBC.ci",
+            "url": "https://pro.sikafinance.com/fiche/CFAC.ci",
             "nombre_titres": null,
             "capitalisation_mxof": null,
             "beta_1an": null,
@@ -102,10 +102,10 @@
             "consensus_reco": null,
             "objectif_cours": null,
             "potentiel_pct": null,
-            "resultat_net_annuel": 13075.0,
-            "capitaux_propres": 35294.0,
-            "dette_nette_annuelle": 415.0,
-            "chiffre_affaires_annuel": 206740.0,
+            "resultat_net_annuel": 8416.0,
+            "capitaux_propres": 26398.0,
+            "dette_nette_annuelle": -10800.0,
+            "chiffre_affaires_annuel": 180545.0,
             "finances": {
                 "annees": [
                     2023,
@@ -113,44 +113,120 @@
                     2025
                 ],
                 "chiffre_affaires": {
-                    "2023": 247646.0,
-                    "2024": 229061.0,
-                    "2025": 206740.0
+                    "2023": 180162.0,
+                    "2024": 158313.0,
+                    "2025": 180545.0
                 },
                 "ebit": {
-                    "2023": 28583.0,
-                    "2024": 12036.0,
-                    "2025": null
+                    "2023": 11109.0,
+                    "2024": 7847.0,
+                    "2025": 12224.0
                 },
                 "ebitda": {
-                    "2023": 30312.0,
-                    "2024": 13030.0,
-                    "2025": null
+                    "2023": null,
+                    "2024": 8067.0,
+                    "2025": 13748.0
                 },
                 "charges_exploitation": {
-                    "2023": 219063.0,
-                    "2024": 216031.0,
-                    "2025": null
+                    "2023": 169052.0,
+                    "2024": 148939.0,
+                    "2025": 168321.0
                 },
                 "resultat_net": {
-                    "2023": 17255.0,
-                    "2024": 8698.0,
-                    "2025": 13075.0
+                    "2023": 6399.0,
+                    "2024": 4693.0,
+                    "2025": 8416.0
                 },
                 "capitaux_propres": {
-                    "2023": 35951.0,
-                    "2024": 35294.0,
-                    "2025": null
+                    "2023": null,
+                    "2024": 19453.0,
+                    "2025": 26398.0
                 },
                 "dette_nette": {
-                    "2023": 12572.0,
-                    "2024": 415.0,
-                    "2025": null
+                    "2023": null,
+                    "2024": 624.0,
+                    "2025": -10800.0
                 },
                 "tresorerie": {
-                    "2023": -10205.0,
-                    "2024": 6070.0,
-                    "2025": null
+                    "2023": null,
+                    "2024": -624.0,
+                    "2025": 10801.0
+                }
+            }
+        },
+        {
+            "ticker": "SIVC",
+            "nom_societe": "SIVC",
+            "presentation": null,
+            "cours_bas_1mois": null,
+            "cours_bas_1mois_str": null,
+            "cours_haut_1mois": null,
+            "cours_haut_1mois_str": null,
+            "haut_52sem": null,
+            "bas_52sem": null,
+            "url": "https://pro.sikafinance.com/fiche/SIVC.ci",
+            "nombre_titres": null,
+            "capitalisation_mxof": null,
+            "beta_1an": null,
+            "rsi_14": null,
+            "mm_20": null,
+            "mm_50": null,
+            "mm_200": null,
+            "perf_ytd_pct": null,
+            "perf_1an_pct": null,
+            "consensus_note": null,
+            "consensus_reco": null,
+            "objectif_cours": null,
+            "potentiel_pct": null,
+            "resultat_net_annuel": 179.0,
+            "capitaux_propres": 2527.0,
+            "dette_nette_annuelle": 5723.0,
+            "chiffre_affaires_annuel": 10075.0,
+            "finances": {
+                "annees": [
+                    2023,
+                    2024,
+                    2025
+                ],
+                "chiffre_affaires": {
+                    "2023": 8512.0,
+                    "2024": 9283.0,
+                    "2025": 10075.0
+                },
+                "ebit": {
+                    "2023": 824.0,
+                    "2024": null,
+                    "2025": 866.0
+                },
+                "ebitda": {
+                    "2023": 1998.0,
+                    "2024": null,
+                    "2025": 1442.0
+                },
+                "charges_exploitation": {
+                    "2023": 7688.0,
+                    "2024": null,
+                    "2025": 9208.0
+                },
+                "resultat_net": {
+                    "2023": 895.0,
+                    "2024": 377.0,
+                    "2025": 179.0
+                },
+                "capitaux_propres": {
+                    "2023": 3212.0,
+                    "2024": 3272.0,
+                    "2025": 2527.0
+                },
+                "dette_nette": {
+                    "2023": 3164.0,
+                    "2024": 2568.0,
+                    "2025": 5723.0
+                },
+                "tresorerie": {
+                    "2023": -1791.0,
+                    "2024": -2143.0,
+                    "2025": -1661.0
                 }
             }
         }
