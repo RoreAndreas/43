@@ -682,7 +682,111 @@
     }),
   };
 
-  const api = { REFERENTIELS, auditer, bilan, formater, seuilTexte, lireReferentiel, versClasseur, depuisJson, depuisClasseur, normaliserRef, valider, feuillesExport, sectionsMarkdown,
+  /* ------------------------------------------------------------------ */
+  /* Grille de revue en trois familles : secteur, FAST, modèle en général */
+  /* Les questions FAST et « modèle » sont pré-remplies à partir des      */
+  /* constats du moteur de revue ; l'analyste peut toujours trancher.    */
+  /* ------------------------------------------------------------------ */
+  const FAMILLES = [
+    { id: 'secteur', nom: 'Secteur', question: 'Le projet tient-il la route ?', desc: 'Business model, contrats, ressource, financement : les questions propres au secteur, d\'après le référentiel choisi.' },
+    { id: 'fast', nom: 'FAST', question: 'Le fichier est-il bien construit ?', desc: 'Forme du classeur selon le FAST Standard 02d : structure, formules, présentation. Réponses déduites du fichier.' },
+    { id: 'modele', nom: 'Modèle en général', question: 'Les calculs et les états sont-ils justes ?', desc: 'États SYSCOHADA, équilibres, hypothèses et usage du modèle.' },
+  ];
+  const R_ = (s) => new RegExp('^' + s.replace(/\./g, '\\.') + '$');
+  const QUESTIONS_FAST = [
+    { id: 'F01', theme: 'Structure du classeur', question: 'Les hypothèses sont-elles séparées des calculs et des résultats ?', preuve: 'Feuilles d\'inputs dédiées', regles: [R_('FAST 1.01-01')] },
+    { id: 'F02', theme: 'Structure du classeur', question: 'Les années commencent-elles dans la même colonne sur toutes les feuilles ?', preuve: 'Colonnes de temps alignées', regles: [R_('FAST 1.01-02')] },
+    { id: 'F03', theme: 'Structure du classeur', question: 'Le classeur est-il autonome, sans lien vers d\'autres fichiers ?', preuve: 'Aucun lien externe', regles: [R_('FAST 1.01-06')] },
+    { id: 'F04', theme: 'Structure du classeur', question: 'Le calcul se passe-t-il de circularité et de macros ?', preuve: 'Calcul itératif désactivé, aucune macro de calcul', regles: [R_('FAST 1.01-11'), R_('FAST 1.01')] },
+    { id: 'F05', theme: 'Structure du classeur', question: 'Tout est-il visible (aucune feuille masquée) ?', preuve: 'Liste des feuilles', regles: [R_('FAST 2.01-08')] },
+    { id: 'F06', theme: 'Structure du classeur', question: 'Un contrôle maître existe-t-il, et aucun contrôle n\'est-il neutralisé ?', preuve: 'Feuille de contrôles, contrôle en tête de feuille', regles: [R_('FAST 2.03')], constat: /contr[ôo]le neutralis/i },
+    { id: 'F07', theme: 'Structure du classeur', question: 'Le classeur a-t-il une couverture, un sommaire et un journal des versions ?', preuve: 'Couverture, sommaire, journal', regles: [R_('FAST 2.06-01'), R_('FAST 2.06-02')] },
+    { id: 'F08', theme: 'Formules', question: 'Chaque ligne a-t-elle une seule formule, recopiée sur toute la période ?', preuve: 'Cohérence des lignes', regles: [R_('FAST 3.02-01')] },
+    { id: 'F09', theme: 'Formules', question: 'Les formules sont-elles courtes, sans SI imbriqués ni formules matricielles ?', preuve: 'Formules de moins de 120 caractères', regles: [R_('FAST 3.03-01'), R_('FAST 3.03-07'), R_('FAST 3.03-09')] },
+    { id: 'F10', theme: 'Formules', question: 'Aucune cellule n\'est-elle en erreur (#REF!, #VALUE!, #DIV/0!) ?', preuve: 'Valeurs enregistrées sans erreur', regles: [R_('FAST 3.03-11')] },
+    { id: 'F11', theme: 'Formules', question: 'Aucune constante n\'est-elle saisie en dur dans les formules ?', preuve: 'Constantes dans les feuilles d\'inputs', regles: [R_('FAST 3.04-01')] },
+    { id: 'F12', theme: 'Formules', question: 'Les fonctions fragiles (DECALER, INDIRECT, RECHERCHEV, VAN) sont-elles évitées ?', preuve: 'INDEX/EQUIV, actualisation explicite', regles: [/^FAST 4\.01/] },
+    { id: 'F13', theme: 'Présentation', question: 'L\'unité de chaque ligne est-elle indiquée ?', preuve: 'Colonne Unité', regles: [R_('FAST 3.05-04')] },
+    { id: 'F14', theme: 'Présentation', question: 'Les noms définis sont-ils peu nombreux et valides ?', preuve: 'Gestionnaire de noms', regles: [R_('FAST 3.05')] },
+    { id: 'F15', theme: 'Présentation', question: 'Le classeur évite-t-il les cellules fusionnées ?', preuve: 'Centrer sur plusieurs colonnes', regles: [R_('FAST 4.02-02')] },
+    { id: 'F16', theme: 'Présentation', question: 'Les cellules d\'hypothèse se distinguent-elles par un style (couleur) expliqué dans une légende ?', preuve: 'Légende des styles', regles: [] },
+  ];
+  const QUESTIONS_MODELE = [
+    { id: 'G01', theme: 'États financiers SYSCOHADA', question: 'Le compte de résultat, le bilan et le TFT sont-ils présents au format SYSCOHADA ?', preuve: 'Références de poste TA–XI, AD–DZ, ZA–ZH', regles: [R_('SYSCOHADA révisé, états de synthèse')] },
+    { id: 'G02', theme: 'États financiers SYSCOHADA', question: 'Le bilan s\'équilibre-t-il chaque année (BZ = DZ) ?', preuve: 'Contrôle d\'équilibre', regles: [R_('SYSCOHADA révisé, bilan')], etats: ['BI'] },
+    { id: 'G03', theme: 'États financiers SYSCOHADA', question: 'Le résultat du CR et la trésorerie du TFT rejoignent-ils le bilan ?', preuve: 'XI = CJ ; ZH = BT − DT', regles: [R_('SYSCOHADA révisé, CR et bilan'), R_('SYSCOHADA révisé, TFT')], etats: ['CR', 'BI', 'TFT'] },
+    { id: 'G04', theme: 'États financiers SYSCOHADA', question: 'Le compte de résultat suit-il les rubriques SYSCOHADA, HAO comprises ?', preuve: 'Rubriques TN à RP', regles: [R_('SYSCOHADA révisé, CR')], etats: ['CR'] },
+    { id: 'G05', theme: 'États financiers SYSCOHADA', question: 'Le modèle évite-t-il les retraitements étrangers au SYSCOHADA (IFRS 16, impôt différé, EBITDA) ?', preuve: 'Traitements documentés', regles: [R_('SYSCOHADA révisé')] },
+    { id: 'G06', theme: 'Hypothèses', question: 'Les hypothèses évoluent-elles de façon plausible (pas de séries figées ni de sauts injustifiés) ?', preuve: 'Inducteurs, montée en charge', regles: [R_('Prompt maître, axe 4')] },
+    { id: 'G07', theme: 'Hypothèses', question: 'Chaque hypothèse clé est-elle sourcée (contrat, étude, historique) ?', preuve: 'Colonne Source dans les inputs', regles: [] },
+    { id: 'G08', theme: 'Hypothèses', question: 'Le modèle propose-t-il des scénarios (base, bas, haut) pilotés par un sélecteur unique ?', preuve: 'Feuille Scénarios', regles: [] },
+    { id: 'G09', theme: 'Usage', question: 'L\'historique (comptes audités) est-il repris et rapproché des états du modèle ?', preuve: 'États financiers certifiés', regles: [] },
+    { id: 'G10', theme: 'Usage', question: 'Le modèle répond-il à sa finalité (périmètre, horizon, indicateurs demandés) ?', preuve: 'Lettre de mission, cahier des charges', regles: [] },
+  ];
+  const GRAVITE = { Critique: 3, Majeur: 2, Mineur: 1, Observation: 0 };
+  /**
+   * Évalue la grille. signaux : constats actifs du moteur de revue ; ref : référentiel ; evals.questions : choix de l'analyste.
+   * Une question liée à des règles est « Conforme » si aucune ne s'est déclenchée, « Non conforme » sinon,
+   * « À vérifier » si seules des observations la concernent. Sans règle, elle reste « À justifier ».
+   */
+  function grille(signaux, ref, evals = {}, o = {}) {
+    const reperes = o.reperes || null;
+    const eq = evals.questions || {};
+    const actifs = (signaux || []).filter((s) => s.statut !== 'écarté');
+    const evalue = (q, famille) => {
+      let lies = [];
+      if (q.regles && q.regles.length) lies = actifs.filter((s) => q.regles.some((re) => re.test(s.regle || '')));
+      if (q.constat) lies = lies.concat(actifs.filter((s) => q.constat.test(s.constat || '') && !lies.includes(s)));
+      // F08 : un contrôle neutralisé relève de F06
+      if (q.id === 'F08') lies = lies.filter((s) => !/contr[ôo]le neutralis/i.test(s.constat || ''));
+      const pire = lies.reduce((m, s) => Math.max(m, GRAVITE[s.sev] ?? 0), -1);
+      // un contrôle sans objet (état absent du fichier) ne vaut pas conformité
+      const manque = reperes && q.etats ? q.etats.filter((k) => !reperes[k]) : [];
+      const auto = !q.regles || !q.regles.length ? null : lies.length ? (pire >= 1 ? 'Non conforme' : 'À vérifier') : manque.length ? 'À vérifier' : 'Conforme';
+      const raison = !lies.length && manque.length ? 'Non vérifiable : ' + manque.map((k) => ({ CR: 'compte de résultat', BI: 'bilan', TFT: 'TFT' })[k]).join(', ') + ' SYSCOHADA non trouvé(s) dans le fichier.' : '';
+      const choix = (eq[q.id] || {}).etat;
+      const etat = choix && choix !== 'Auto' ? choix : auto || 'À justifier';
+      return { id: q.id, famille, theme: q.theme, question: q.question, preuve: q.preuve || '', importance: q.importance || '', auto, etat, manuel: !!(choix && choix !== 'Auto'),
+        note: (eq[q.id] || {}).note || '', raison, constats: lies, pire: lies.length ? Object.keys(GRAVITE).find((k) => GRAVITE[k] === pire) : null };
+    };
+    const blocs = Object.fromEntries((ref.blocs || []).map((b) => [b.id, b.libelle]));
+    const qs = ref.questions || [];
+    const secteur = qs.filter((q) => q.bloc).map((q) => evalue({ ...q, theme: blocs[q.bloc] || q.bloc }, 'secteur'));
+    const fast = QUESTIONS_FAST.map((q) => evalue(q, 'fast'));
+    const modele = QUESTIONS_MODELE.map((q) => evalue(q, 'modele')).concat(qs.filter((q) => !q.bloc).map((q) => evalue({ ...q, theme: 'Hypothèses générales' }, 'modele')));
+    // constats sectoriels (règles et indicateurs hors seuil) : rattachés à la famille secteur
+    const sectoriels = actifs.filter((s) => s.axe === 3 && String(s.id).startsWith('S-'));
+    const familles = FAMILLES.map((F) => {
+      const items = F.id === 'secteur' ? secteur : F.id === 'fast' ? fast : modele;
+      const c = (e) => items.filter((x) => x.etat === e).length;
+      const graves = (F.id === 'secteur' ? sectoriels : items.flatMap((x) => (x.etat === 'Non conforme' ? x.constats : [])));
+      const g = (sev) => graves.filter((s) => s.sev === sev).length;
+      const ko = c('Non conforme');
+      const [verdict, ton] = F.id === 'secteur'
+        ? (g('Critique') ? ['Fragile : conditions préalables à lever', 'warn'] : g('Majeur') || ko ? ['Défendable sous conditions', 'accent'] : ['Solide au regard des points vérifiés', 'green'])
+        : (g('Critique') ? ['Non fiable en l\'état', 'warn'] : g('Majeur') ? ['Utilisable sous réserve des corrections', 'accent'] : ko ? ['Fiable, points mineurs à corriger', 'green'] : ['Conforme sur les points vérifiés', 'green']);
+      return { ...F, items, verdict, ton, n: { total: items.length, ok: c('Conforme'), ko, verifier: c('À vérifier'), justifier: c('À justifier'), so: c('Sans objet') },
+        graves: { Critique: g('Critique'), Majeur: g('Majeur') } };
+    });
+    return { familles, parId: Object.fromEntries(familles.flatMap((F) => F.items.map((x) => [x.id, x]))) };
+  }
+  function feuilleGrille(G) {
+    return { nom: 'Grille_de_revue', largeurs: [8, 16, 26, 80, 16, 10, 40, 50, 50], lignes: [['id', 'Famille', 'Thème', 'Question', 'Réponse', 'Origine', 'Constats liés', 'Preuve attendue', 'Commentaire'],
+      ...G.familles.flatMap((F) => F.items.map((x) => [x.id, F.nom, x.theme, x.question, x.etat, x.manuel ? 'analyste' : x.auto ? 'automatique' : 'à justifier',
+        x.constats.slice(0, 6).map((s) => s.id + ' ' + s.sev).join(', '), x.preuve, x.note]))] };
+  }
+  function markdownGrille(G) {
+    const l = ['## Grille de revue', ''];
+    for (const F of G.familles) {
+      l.push('### ' + F.nom + ' — ' + F.question, '', '**' + F.verdict + '** · ' + F.n.ok + ' conforme(s), ' + F.n.ko + ' non conforme(s), ' + (F.n.verifier + F.n.justifier) + ' à vérifier ou justifier.', '',
+        '| id | Thème | Question | Réponse | Constats |', '|---|---|---|---|---|');
+      for (const x of F.items) l.push('| ' + x.id + ' | ' + x.theme + ' | ' + x.question + ' | ' + x.etat + (x.manuel ? ' (analyste)' : '') + ' | ' + x.constats.slice(0, 4).map((s) => s.id).join(', ') + ' |');
+      l.push('');
+    }
+    return l;
+  }
+
+  const api = { FAMILLES, QUESTIONS_FAST, QUESTIONS_MODELE, grille, feuilleGrille, markdownGrille, REFERENTIELS, auditer, bilan, formater, seuilTexte, lireReferentiel, versClasseur, depuisJson, depuisClasseur, normaliserRef, valider, feuillesExport, sectionsMarkdown,
     compiler, evaluer, lireAdresse, norm };
   if (estNode) module.exports = api;
   racine.M43 = racine.M43 || {};

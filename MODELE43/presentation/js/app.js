@@ -54,7 +54,7 @@
   }
   let H = charger();
   let R = Mo.calculer(H);
-  const UI = { outil: 'construire', vueC: 'projet', det: new Set(), vueR: 'depot', etat: 'CR', filtre: { axe: '', sev: '', statut: '', q: '' }, ouverts: new Set() };
+  const UI = { outil: 'construire', vueC: 'projet', det: new Set(), vueR: 'depot', famille: 'secteur', etat: 'CR', filtre: { axe: '', sev: '', statut: '', q: '' }, ouverts: new Set() };
   let sauver = null;
   function persister() {
     clearTimeout(sauver);
@@ -953,34 +953,116 @@
       return '<article class="bm-bloc ' + pire + '"><header><span class="bm-titre">' + esc(b.libelle) + '</span></header>' +
         (ks.length ? '<dl class="bm-kpis">' + ks.map((k) => '<dt>' + puce(k.statut) + esc(k.libelle) + '</dt><dd class="' + (k.statut === 'hors' ? 'is-warn' : '') + '">' + esc(fK(k)) + '</dd>').join('') + '</dl>' : '') +
         (al.length ? '<ul class="bm-alertes">' + al.map((r) => '<li><span class="sev ' + r.severite + '">' + r.severite + '</span> ' + esc(r.texte) + '</li>').join('') + '</ul>' : '') +
-        (nq ? '<footer><button type="button" class="mini" data-section="r-checklist">' + nq + ' question(s) à poser</button></footer>' : '') + '</article>';
+        (nq ? '<footer><button type="button" class="mini" data-famille="secteur" data-defiler="1">' + nq + ' question(s) à poser</button></footer>' : '') + '</article>';
     }).join('');
   };
+  const grilleCourante = () => Au.grille(REV.A.signaux, REV.audit.ref, REV.ev, { reperes: REV.A.reperes });
+  const TON_G = { 'Conforme': 'is-green', 'Non conforme': 'is-warn', 'À vérifier': 'is-amber', 'À justifier': '', 'Sans objet': 'is-muet' };
+  const barre = (n) => '<div class="barre-g">' + [['ok', 'is-green'], ['ko', 'is-warn'], ['verifier', 'is-amber']].map(([k, c]) => n[k] ? '<span class="' + c + '" style="flex:' + n[k] + '"></span>' : '').join('') +
+    (n.justifier + n.so ? '<span style="flex:' + (n.justifier + n.so) + '"></span>' : '') + '</div>';
+  const cptG = (n) => n.ok + ' conforme' + (n.ok > 1 ? 's' : '') + ' · ' + n.ko + ' non conforme' + (n.ko > 1 ? 's' : '') + ' · ' + (n.verifier + n.justifier) + ' à vérifier';
+  function vueGrille(G) {
+    const F = G.familles.find((x) => x.id === UI.famille) || G.familles[0];
+    const onglets = '<div class="vues">' + G.familles.map((x) => '<button type="button" data-famille="' + x.id + '" class="' + (x.id === F.id ? 'is-active' : '') + '">' + esc(x.nom) +
+      ' <span class="vues-n">' + x.n.total + '</span></button>').join('') + '</div>';
+    if (!F.items.length) return onglets + '<p class="note">Aucune question pour cette famille dans le référentiel « ' + esc(REV.audit.ref.nom) + ' ». Importez votre référentiel pour en ajouter.</p>';
+    const themes = [...new Set(F.items.map((x) => x.theme))];
+    const ligne = (x) => {
+      const ouvert = UI.ouverts.has('g:' + x.id);
+      const opts = (x.auto ? [['Auto', 'Auto : ' + x.auto]] : [['Auto', 'À justifier']]).concat(['Conforme', 'Non conforme', 'À vérifier', 'Sans objet'].map((e) => [e, e]));
+      const sous = x.constats.length ? x.constats.length + ' constat' + (x.constats.length > 1 ? 's' : '') + (x.pire ? ' · le plus grave : ' + x.pire : '') : x.raison || (x.auto ? 'Rien détecté dans le fichier.' : 'Preuve attendue : ' + x.preuve);
+      return '<div class="gq' + (ouvert ? ' is-ouvert' : '') + '"><div class="gq-tete">' +
+        '<span class="etat-g ' + (TON_G[x.etat] || '') + '">' + esc(x.etat) + (x.manuel ? '' : x.auto ? '<i>auto</i>' : '') + '</span>' +
+        '<button type="button" class="gq-q" data-gouvrir="' + x.id + '"><span class="gq-id">' + esc(x.id) + '</span>' + esc(x.question) + '<small>' + esc(sous) + '</small></button>' +
+        '<span class="saisie gq-choix"><select data-gq="' + x.id + '">' + opts.map(([v, l]) => '<option value="' + esc(v) + '"' + (((REV.ev.questions[x.id] || {}).etat || 'Auto') === v ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select></span></div>' +
+        (ouvert ? '<div class="gq-corps">' + (x.constats.length ? '<ul class="gq-constats">' + x.constats.slice(0, 8).map((s) => '<li><span class="sev ' + s.sev + '">' + s.sev + '</span><span>' + esc(s.constat) +
+          '<small>' + esc(s.feuille) + (s.cellules ? ' · ' + esc(String(s.cellules).slice(0, 80)) : '') + (s.reco ? ' — ' + esc(s.reco) : '') + '</small></span></li>').join('') + '</ul>' +
+          (x.constats.length > 8 ? '<p class="note">… et ' + (x.constats.length - 8) + ' autre(s), dans « Tous les constats techniques ».</p>' : '') : '') +
+          (x.id === 'F10' && ((REV.A.erreurs || []).length || (REV.A.nomsCasses || []).length) ? '<button type="button" class="lien" data-saut="sec-erreurs">Voir le détail des cellules en erreur →</button>' : '') +
+          '<p class="note">Preuve attendue : ' + esc(x.preuve || '—') + '</p>' +
+          '<span class="saisie"><input data-qnote="' + x.id + '" value="' + esc(x.note) + '" placeholder="Votre commentaire : preuve obtenue, document vu, réserve…"></span></div>' : '') + '</div>';
+    };
+    return onglets + '<p class="note grille-desc"><b>' + esc(F.question) + '</b> ' + esc(F.desc) + '</p>' +
+      themes.map((t) => '<h3 class="kpi-groupe">' + esc(t) + '</h3>' + F.items.filter((x) => x.theme === t).map(ligne).join('')).join('');
+  }
+  const TYPES_ERR = {
+    '#REF!': 'Référence détruite : une ligne, une colonne ou une feuille utilisée par la formule a été supprimée.',
+    '#VALUE!': 'Type de donnée incorrect : du texte entre dans un calcul, ou la fonction n\'est pas reconnue.',
+    '#DIV/0!': 'Division par zéro.',
+    '#N/A': 'Recherche sans résultat (RECHERCHEV, INDEX/EQUIV…).',
+    '#NAME?': 'Nom ou fonction inconnus (faute de frappe, nom supprimé, fonction trop récente).',
+    '#NUM!': 'Calcul impossible (TRI qui ne converge pas, valeur hors limites).',
+    '#NULL!': 'Plages qui ne se croisent pas.',
+  };
+  const sectionErreurs = () => {
+    const E = REV.A.erreurs || [], N = REV.A.nomsCasses || [];
+    if (!E.length && !N.length) return '<div class="bandeau is-green">Aucune cellule en erreur (#REF!, #VALUE!, #DIV/0!, #N/A…) et aucun nom défini cassé.</div>';
+    const parType = {};
+    for (const e of E) parType[e.type] = (parType[e.type] || 0) + 1;
+    const rang = (e) => (e.dep && !e.propagee ? 0 : e.propagee ? 2 : 1);
+    const tri = E.slice().sort((a, b) => rang(a) - rang(b));
+    const ligne = (e) => {
+      const impact = e.propagee ? '<span class="chip">reçue d\'une autre cellule</span>'
+        : e.dep ? '<span class="chip is-warn">à corriger en priorité</span><small>utilisée par ' + esc(e.deps.join(', ')) + (e.deps.length >= 3 ? '…' : '') + '</small>'
+          : '<span class="chip is-amber">isolée</span><small>aucune formule n\'en dépend</small>';
+      const fx = [...new Set((e.formule.match(/_xlfn\.(?:_xlws\.)?[A-Z.]+/g) || []).map((x) => x.replace(/_xlfn\.(_xlws\.)?/, '')))];
+      const recent = fx.length ? ' Fonction(s) récente(s) d\'Excel 365 (' + esc(fx.join(', ')) + ') : vérifiez la version d\'Excel des lecteurs.' : '';
+      return '<tr><td><span class="err-type">' + esc(e.type) + '</span></td><td class="lib"><b class="mono">' + esc(e.feuille + '!' + e.adr) + '</b>' +
+        (e.formule && e.formule !== '#REF!' ? '<small class="mono formule">=' + esc(e.formule.replace(/_xlfn\.(_xlws\.)?/g, '').slice(0, 90)) + (e.formule.length > 90 ? '…' : '') + '</small>' : '<small>formule entièrement détruite</small>') + '</td>' +
+        '<td class="lib">' + esc(TYPES_ERR[e.type] || 'Erreur Excel.') + recent + '</td><td class="lib impact">' + impact + '</td></tr>';
+    };
+    const tab = (l) => '<div class="tableau-cadre"><table class="etat erreurs"><thead><tr><th class="g">Erreur</th><th class="g">Cellule et formule</th><th class="g">Ce que cela veut dire</th><th class="g">Impact</th></tr></thead><tbody>' + l.map(ligne).join('') + '</tbody></table></div>';
+    return '<div class="chips">' + Object.entries(parType).map(([t, n]) => '<span class="chip is-warn">' + n + ' × ' + esc(t) + '</span>').join('') + (N.length ? '<span class="chip is-amber">' + N.length + ' nom(s) défini(s) cassé(s)</span>' : '') + '</div>' +
+      (E.length ? tab(tri.slice(0, 15)) + (tri.length > 15 ? plus('err-plus', 'Voir les ' + (tri.length - 15) + ' autres cellules en erreur', tab(tri.slice(15))) : '') : '') +
+      (N.length ? '<p class="note">Noms définis qui pointent vers #REF! : <span class="mono">' + esc(N.slice(0, 12).join(', ')) + (N.length > 12 ? '…' : '') + '</span>. Sans effet tant qu\'aucune formule ne les utilise ; à supprimer.</p>' : '') +
+      '<p class="note">Excel propage les erreurs : corrigez d\'abord les cellules « à corriger en priorité », les autres disparaissent souvent avec elles. Lecture des valeurs enregistrées à la dernière sauvegarde du fichier.</p>';
+  };
+  // constats similaires regroupés (« formule différente du reste de la ligne » × n)
+  const regrouper = (l) => {
+    const g = new Map();
+    for (const x of l) {
+      const k = x.sev + '|' + x.regle + '|' + x.constat.replace(/«[^»]*»/g, '«»').replace(/[\d.,]+/g, '#');
+      if (!g.has(k)) g.set(k, Object.assign({}, x, { lieux: [] }));
+      g.get(k).lieux.push(x.feuille + (x.cellules ? '!' + String(x.cellules).split(/[ ,;]/)[0] : ''));
+    }
+    return [...g.values()];
+  };
   VR.synthese = () => {
-    const S = Rv.synthese(REV.A), X = REV.audit, B = Au.bilan(X, REV.ev), ref = X.ref;
-    const nb = S.modele.nb;
-    const ver = (q, V, detail) => '<div class="verdict is-' + V.ton + '"><span class="verdict-q">' + q + '</span><span class="titre">' + esc(V.verdict) + '</span><p class="note">' + detail + '</p></div>';
+    const S = Rv.synthese(REV.A), X = REV.audit, B = Au.bilan(X, REV.ev), ref = X.ref, G = grilleCourante();
     const cles = S.actifs.filter((x) => x.axe === 3 && (x.sev === 'Critique' || x.sev === 'Majeur')).concat(S.actifs.filter((x) => x.axe < 3 && x.sev === 'Critique')).slice(0, 6);
-    const prio = S.actifs.filter((x) => x.axe < 3 && (x.sev === 'Critique' || x.sev === 'Majeur')).slice(0, 6);
+    const estErr = (x) => x.regle === 'FAST 3.03-11' && /#REF!|en erreur/.test(x.constat);
+    const prio = regrouper(S.actifs.filter((x) => x.axe < 3 && (x.sev === 'Critique' || x.sev === 'Majeur') && !estErr(x))).slice(0, 8);
     const ligne = (x) => '<li><span class="sev ' + x.sev + '">' + x.sev + '</span><span>' + esc(x.constat) + '<small>' + esc(x.feuille) + (x.cellules ? ' · ' + esc(x.cellules.slice(0, 60)) : '') + (x.reco ? ' — ' + esc(x.reco) : '') + '</small></span></li>';
+    const ligneG = (x) => (x.lieux.length < 2 ? ligne(x) : '<li><span class="sev ' + x.sev + '">' + x.sev + '</span><span>' + esc(x.constat.replace(/«[^»]*»/g, '« … »')) + ' <b>× ' + x.lieux.length + '</b><small>' +
+      esc(x.lieux.slice(0, 6).join(' · ')) + (x.lieux.length > 6 ? ' …' : '') + (x.reco ? ' — ' + esc(x.reco) : '') + '</small></span></li>');
+    const nErr = (REV.A.erreurs || []).length + (REV.A.nomsCasses || []).length;
     const nv = aVerifier();
     const chaine = bmChaine();
     const lazy = (id, titre, sous, f) => plus(id, titre, UI.det.has(id) ? f() : '<div data-lazy></div>', sous);
-    const nActifs = S.actifs.length;
+    const angle = (F) => {
+      const extra = F.id === 'secteur' ? (X.kpis.length ? B.kpis.hors + ' chiffre(s) hors repères · ' : '') + B.regles.declenchees + ' alerte(s) du secteur'
+        : F.graves.Critique + ' point(s) bloquant(s) · ' + F.graves.Majeur + ' important(s)';
+      return '<button type="button" class="angle is-' + F.ton + (UI.famille === F.id ? ' is-choisi' : '') + '" data-famille="' + F.id + '" data-defiler="1"><span class="angle-fam">' + esc(F.nom) + '</span>' +
+        '<span class="verdict-q">' + esc(F.question) + '</span><span class="titre">' + esc(F.verdict) + '</span>' + barre(F.n) +
+        '<span class="note">' + cptG(F.n) + '</span><span class="note">' + extra + '</span></button>';
+    };
     return '<div class="rapport-tete"><div><span class="eyebrow">Rapport de revue</span><h2>' + esc(REV.fichier) + '</h2><span class="note">' + esc(NOMS_COURTS[REV.refId] || ref.nom) + ' · ' + esc(REV.finalite) + '</span></div>' +
       '<div class="boutons"><button type="button" class="bouton is-plein" data-action="exportRegistre">Télécharger le rapport Excel</button><button type="button" class="bouton" data-action="exportMd">Résumé texte (.md)</button></div></div>' +
       (nv ? '<div class="bandeau etape-ok"><span>' + nv + ' chiffre(s) lu(s) automatiquement ne sont pas encore confirmés : le rapport en dépend.</span><button type="button" class="bouton is-petit" data-vue-aller="indicateurs">Les vérifier</button></div>' : '') +
-      '<div class="grid-2">' + ver('Le fichier Excel est-il fiable ?', S.modele, (nb.Critique ? nb.Critique + ' point(s) bloquant(s), ' : 'Aucun point bloquant, ') + nb.Majeur + ' point(s) important(s) à corriger.') +
-      ver('Le projet tient-il la route ?', S.projet, (X.kpis.length ? B.kpis.hors + ' chiffre(s) hors des repères, ' : '') + B.regles.declenchees + ' alerte(s) du secteur, ' + B.questions.ouvertes + ' question(s) encore ouverte(s).') + '</div>' +
-      carte('À retenir', cles.length ? '<ol class="liste-sev">' + cles.map(ligne).join('') + '</ol>' : '<p class="note">Aucune alerte critique ou majeure.</p>') +
+      '<div class="angles">' + G.familles.map(angle).join('') + '</div>' +
+      '<nav class="sommaire"><span>Aller à</span>' + [['sec-erreurs', 'Erreurs Excel' + (nErr ? ' (' + nErr + ')' : '')], ['grille', 'Grille de revue'], ['sec-retenir', 'À retenir'], chaine ? ['sec-bm', 'Business model'] : null, ['sec-corrections', 'Corrections'], ['sec-plus', 'Pour aller plus loin']]
+        .filter(Boolean).map(([id, l]) => '<button type="button" data-saut="' + id + '">' + esc(l) + '</button>').join('') + '</nav>' +
+      carte('Erreurs Excel dans le fichier' + (nErr ? ' · ' + nErr : ''), sectionErreurs(), { id: 'sec-erreurs' }) +
+      '<section class="card-block" id="grille"><div class="block-head"><h2>Grille de revue · ' + G.familles.reduce((t, F) => t + F.n.total, 0) + ' questions</h2>' +
+      '<span class="note">Les réponses « auto » viennent du fichier ; changez-les si vous savez mieux.</span></div>' + vueGrille(G) + '</section>' +
+      carte('À retenir', cles.length ? '<ol class="liste-sev">' + cles.map(ligne).join('') + '</ol>' : '<p class="note">Aucune alerte critique ou majeure.</p>', { id: 'sec-retenir' }) +
       (chaine ? carte('Le business model, maillon par maillon', (ref.equation ? '<div class="bandeau is-accent equation">' + esc(ref.equation) + '</div>' : '') +
-        '<p class="note">Vert : conforme aux repères · ambre : alerte à examiner · rouge : hors repère ou alerte critique.</p><div class="bm-chaine">' + chaine + '</div>') : '') +
-      carte('Corrections à demander au modélisateur', prio.length ? '<ol class="liste-sev">' + prio.map(ligne).join('') + '</ol>' : '<p class="note">Aucune correction critique ou majeure sur le fichier.</p>') +
-      '<h3 class="sous-titre">Pour aller plus loin</h3>' +
+        '<p class="note">Vert : conforme aux repères · ambre : alerte à examiner · rouge : hors repère ou alerte critique.</p><div class="bm-chaine">' + chaine + '</div>', { id: 'sec-bm' }) : '') +
+      carte('Autres corrections à demander au modélisateur', prio.length ? '<ol class="liste-sev">' + prio.map(ligneG).join('') + '</ol>' : '<p class="note">Aucune autre correction critique ou majeure sur le fichier.</p>', { id: 'sec-corrections' }) +
+      '<h3 class="sous-titre" id="sec-plus">Pour aller plus loin</h3>' +
       (ref.risques.length ? lazy('r-risques', 'Risques du secteur', B.risques.a_evaluer + ' à évaluer sur ' + B.risques.total, VR.risques) : '') +
       (X.sensibilites.length ? lazy('r-sens', 'Tests de sensibilité', B.sensibilites.trouvees + ' sur ' + B.sensibilites.total + ' repérés dans le fichier', VR.sensibilites) : '') +
-      (ref.questions.length ? lazy('r-checklist', 'Questions à poser', B.questions.ouvertes + ' à justifier', VR.checklist) : '') +
-      lazy('r-registre', 'Tous les constats techniques (' + nActifs + ')', 'filtrer, écarter un faux positif, annoter, ajouter', VR.registre);
+      lazy('r-registre', 'Tous les constats techniques (' + S.actifs.length + ')', 'filtrer, écarter un faux positif, annoter, ajouter', VR.registre);
   };
   VR.risques = () => {
     const X = REV.audit, ref = X.ref;
@@ -1008,20 +1090,6 @@
           return '<tr><td class="lib"><b>' + esc(t.test) + '</b><br><span class="note">' + esc(t.description) + '</span></td><td class="lib">' + (t.trouve.length ? '<span class="chip is-green">repéré</span><br><span class="note mono">' + esc(t.trouve.slice(0, 3).join(', ')) + '</span>' : '<span class="chip is-amber">non repéré</span>') + '</td>' +
             '<td><span class="saisie"><input data-sres="' + t.id + '" value="' + esc(e.resultat || '') + '" placeholder="ex. DSCR min 1,18"></span></td><td><span class="saisie"><input data-snote="' + t.id + '" value="' + esc(e.note || '') + '"></span></td></tr>';
         }).join('') + '</tbody></table></div>');
-  };
-  VR.checklist = () => {
-    const ref = REV.audit.ref;
-    return '<p class="note">Questions du référentiel « ' + esc(ref.nom) + ' ». Chaque réponse s\'appuie sur une preuve (document, contrat, étude). Une question non conforme qui touche le fichier peut aussi être ajoutée aux constats techniques.</p>' +
-      blocsDe(ref).map((b) => {
-        const qs = ref.questions.filter((q) => q.bloc === b.id);
-        if (!qs.length) return '';
-        return carte(esc(b.libelle), '<div class="questions">' + qs.map((q) => {
-          const e = REV.ev.questions[q.id] || {};
-          return '<div class="question"><div class="question-tete"><span class="constat-id">' + esc(q.id) + '</span><span class="question-txt">' + esc(q.question) + '<small>Preuve attendue : ' + esc(q.preuve || '—') + ' · importance ' + esc(q.importance.toLowerCase()) + '</small></span>' +
-            '<span class="saisie" style="width:150px"><select data-qetat="' + q.id + '" class="' + tonQ(e.etat) + '">' + EVAL_Q.map((x) => '<option' + ((e.etat || 'À justifier') === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></span></div>' +
-            '<span class="saisie"><input data-qnote="' + q.id + '" value="' + esc(e.note || '') + '" placeholder="Preuve obtenue, référence du document, réserve…"></span></div>';
-        }).join('') + '</div>');
-      }).join('');
   };
   VR.registre = () => {
     const A = REV.A, F = UI.filtre;
@@ -1144,6 +1212,7 @@
       if (isFinite(v)) { REV.sur[t.dataset.val] = { valeur: v, source: 'Saisie de l\'analyste' }; confirme(t.dataset.val); rafraichirAudit(); } else if (!t.value.trim()) { delete REV.sur[t.dataset.val]; rafraichirAudit(); }
     } else if (t.dataset.valide !== undefined) { (REV.ev.kpis[t.dataset.valide] = REV.ev.kpis[t.dataset.valide] || {}).valide = t.checked; REV.audit.parId[t.dataset.valide].valide = t.checked; }
     else if (t.dataset.risque !== undefined) { (REV.ev.risques[t.dataset.risque] = REV.ev.risques[t.dataset.risque] || {}).etat = t.value; t.className = tonR(t.value); }
+    else if (t.dataset.gq !== undefined) { const e = (REV.ev.questions[t.dataset.gq] = REV.ev.questions[t.dataset.gq] || {}); if (t.value === 'Auto') delete e.etat; else e.etat = t.value; rendreRevoir(); }
     else if (t.dataset.qetat !== undefined) { (REV.ev.questions[t.dataset.qetat] = REV.ev.questions[t.dataset.qetat] || {}).etat = t.value; t.className = tonQ(t.value); }
     else if (t.dataset.filtre && t.dataset.filtre !== 'q') { UI.filtre[t.dataset.filtre] = t.value; rendreRevoir(); }
     else if (t.dataset.sev) { const s = REV.A.signaux.find((x) => x.id === t.dataset.sev); s.sev = t.value; s.sevManuelle = true; sousVues(); rendreRevoir(); }
@@ -1163,8 +1232,9 @@
     else if (t.dataset.qnote !== undefined) (REV.ev.questions[t.dataset.qnote] = REV.ev.questions[t.dataset.qnote] || {}).note = t.value;
   });
   revEl.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-ouvrir],[data-statut],[data-action],[data-vue-aller],[data-kouvrir],[data-kreset],[data-ref],[data-finalite],[data-valide-btn],[data-section]');
+    const t = e.target.closest('[data-ouvrir],[data-statut],[data-action],[data-vue-aller],[data-kouvrir],[data-kreset],[data-ref],[data-finalite],[data-valide-btn],[data-section],[data-famille],[data-gouvrir],[data-saut]');
     if (!t) return;
+    if (t.dataset.saut) { const c = revEl.querySelector('#' + t.dataset.saut); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (t.dataset.ref) { if (t.dataset.ref !== REV.refId) changerRef(t.dataset.ref); return; }
     if (t.dataset.finalite) { if (t.dataset.finalite !== REV.finalite) changerFinalite(t.dataset.finalite); return; }
     if (t.dataset.valideBtn) {
@@ -1172,6 +1242,12 @@
       e2.valide = !e2.valide; REV.audit.parId[id].valide = e2.valide; UI.ouverts.delete('k:' + id);
       sousVues(); rendreRevoir(); return;
     }
+    if (t.dataset.famille) {
+      UI.famille = t.dataset.famille; rendreRevoir();
+      if (t.dataset.defiler) { const g = revEl.querySelector('#grille'); if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      return;
+    }
+    if (t.dataset.gouvrir) { const id = 'g:' + t.dataset.gouvrir; UI.ouverts.has(id) ? UI.ouverts.delete(id) : UI.ouverts.add(id); rendreRevoir(); return; }
     if (t.dataset.section) {
       UI.det.add(t.dataset.section); rendreRevoir();
       const d = revEl.querySelector('[data-d="' + t.dataset.section + '"]'); if (d) d.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1199,14 +1275,14 @@
       REV.ajout = false; sousVues(); rendreRevoir(); toast('Constat ajouté.');
     } else if (a === 'exportRegistre') exporterRegistre();
     else if (a === 'exportMd') {
-      const md = Rv.markdown(REV.A, { fichier: REV.fichier, date: new Date().toLocaleDateString('fr-FR'), finalite: REV.finalite, referentiel: REV.audit.ref.nom, sections: Au.sectionsMarkdown(REV.audit, REV.ev) });
+      const md = Rv.markdown(REV.A, { fichier: REV.fichier, date: new Date().toLocaleDateString('fr-FR'), finalite: REV.finalite, referentiel: REV.audit.ref.nom, sections: Au.markdownGrille(grilleCourante()).concat([''], Au.sectionsMarkdown(REV.audit, REV.ev)) });
       telecharger(new TextEncoder().encode(md), 'Synthese_revue_' + REV.fichier.replace(/\.[^.]+$/, '') + '.md', 'text/markdown');
     }
   });
   async function exporterRegistre() {
     if (!REV.A) return;
     const o = await Rv.exporterRegistre(REV.A, { fichier: REV.fichier, date: new Date().toLocaleDateString('fr-FR'), finalite: REV.finalite, referentiel: REV.audit.ref.nom,
-      feuilles: Au.feuillesExport(REV.audit, REV.ev) });
+      feuilles: Au.feuillesExport(REV.audit, REV.ev).filter((f) => f.nom !== 'Checklist').concat(Au.feuilleGrille(grilleCourante())) });
     telecharger(o, 'Revue_' + REV.fichier.replace(/\.[^.]+$/, '') + '.xlsx', XLSX);
   }
   ['dragenter', 'dragover'].forEach((ev) => revEl.addEventListener(ev, (e) => { const d = e.target.closest('#depot'); if (d) { e.preventDefault(); d.classList.add('is-over'); } }));

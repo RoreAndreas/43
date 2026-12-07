@@ -208,6 +208,16 @@
     return null;
   }
 
+  // références d'une formule : feuille (null = même feuille) et rectangle couvert
+  function refsDe(f) {
+    const m = masquerChaines(f), out = [];
+    const re = /((?:'(?:[^']|'')+'|[A-Za-z_À-ɏ][\w.À-ɏ]*)!)?\$?([A-Z]{1,3})\$?(\d+)(?::\$?([A-Z]{1,3})\$?(\d+))?(?![\w(])/g;
+    for (const x of m.matchAll(re)) {
+      const a = Z.colVersNum(x[2]), b = x[4] ? Z.colVersNum(x[4]) : a, r1 = +x[3], r2 = x[5] ? +x[5] : r1;
+      out.push({ feuille: x[1] ? x[1].slice(0, -1).replace(/^'|'$/g, '').replace(/''/g, "'") : null, n1: Math.min(a, b), n2: Math.max(a, b), r1: Math.min(r1, r2), r2: Math.max(r1, r2) });
+    }
+    return out;
+  }
   // la formule f (sur la feuille nomF si memeFeuille est faux) fait-elle référence à la cellule ref de la feuille cible ?
   function dependDe(f, memeFeuille, nomCible, ref) {
     const [, col, row] = /([A-Z]+)(\d+)/.exec(ref);
@@ -304,6 +314,7 @@
     if (C.iteratif) add({ axe: 1, sev: 'Majeur', feuille: '(classeur)', cellules: '', regle: 'FAST 1.01-11',
       constat: 'Le calcul itératif est activé : le modèle tolère des références circulaires.', reco: 'Supprimer la circularité (intérêts sur solde d\'ouverture ou moyen) puis désactiver l\'itératif.' });
     const refs = [];
+    const erreursXl = [];   // détail cellule par cellule, pour l'affichage
     for (const F of visibles) {
       const rows = lignesDe(F);
       let nf = 0, nc = 0, ncs = 0;
@@ -325,6 +336,7 @@
         } else if (typeof c.v === 'number') { nc++; if (c.v !== 0 && c.v !== 1) ncs++; }
         if (c.t === 'e' || (typeof c.v === 'string' && /^#(REF!|DIV\/0!|N\/A|VALUE!|NAME\?|NUM!|NULL!)$/.test(c.v))) {
           (/REF/.test(c.v) ? err.ref : err.autres).push(c.col + c.row + ' ' + c.v);
+          if (erreursXl.length < 400) erreursXl.push({ feuille: F.nom, F, adr: c.col + c.row, type: String(c.v), formule: c.f || '', dep: false, deps: [], propagee: false });
         }
       }
       stats.formules += nf; stats.constantes += nc; stats.erreurs += err.ref.length + err.autres.length;
@@ -428,6 +440,26 @@
       }
     }
 
+    // erreurs : origine ou propagation, et formules qui en dépendent (les erreurs se propagent dans Excel)
+    if (erreursXl.length) {
+      for (const e of erreursXl) { const [, col, row] = /([A-Z]+)(\d+)/.exec(e.adr); e.n = Z.colVersNum(col); e.r = +row; }
+      for (const e of erreursXl) e.propagee = !!e.formule && erreursXl.some((o) => o !== e && dependDe(e.formule, o.F === e.F, o.feuille, o.adr));
+      const aTester = erreursXl.slice(0, 80), feuillesErr = [...new Set(aTester.map((e) => e.F))];
+      for (const G of visibles) {
+        const autres = feuillesErr.filter((F) => F !== G).map((F) => F.nom);
+        const local = feuillesErr.includes(G);
+        for (const c of G.cellules.values()) {
+          if (c.f === null || !/[A-Z]\$?\d/.test(c.f)) continue;
+          if (!local && !autres.some((nom) => c.f.includes(nom))) continue;   // ne peut viser aucune feuille en erreur
+          const refs = refsDe(c.f);
+          for (const e of aTester) {
+            if (e.deps.length >= 3 || (G === e.F && c.col + c.row === e.adr)) continue;
+            if (refs.some((x) => (x.feuille ? x.feuille === e.feuille : G === e.F) && e.n >= x.n1 && e.n <= x.n2 && e.r >= x.r1 && e.r <= x.r2)) { e.dep = true; e.deps.push((G === e.F ? '' : G.nom + '!') + c.col + c.row); }
+          }
+        }
+      }
+    }
+
     /* ---- Axe 3 : SYSCOHADA ---- */
     const reperes = { CR: null, BI: null, TFT: null };
     for (const F of visibles) {
@@ -528,7 +560,7 @@
     const ordre = (s) => SEVERITES.indexOf(s.sev) * 10 + s.axe;
     S.sort((a, b) => ordre(a) - ordre(b));
     S.forEach((s, i) => { s.id = 'R-' + String(i + 1).padStart(2, '0'); });
-    return { signaux: S, stats, reperes: Object.fromEntries(Object.entries(reperes).map(([k, v]) => [k, v ? v.feuille.nom : null])), feuilles: visibles.map((F) => F.nom) };
+    return { signaux: S, stats, erreurs: erreursXl.map(({ F, n, r, ...e }) => e), nomsCasses: C.noms.filter((x) => /#REF!/.test(x.cible)).map((x) => x.nom), reperes: Object.fromEntries(Object.entries(reperes).map(([k, v]) => [k, v ? v.feuille.nom : null])), feuilles: visibles.map((F) => F.nom) };
   }
 
   function synthese(A) {
