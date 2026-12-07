@@ -33,16 +33,33 @@ Tout se calcule et se lit dans le navigateur : aucune donnée n'est envoyée à 
   structure, intégrité mécanique, conformité SYSCOHADA, cohérence économique.
   Exemples : formules incohérentes sur une ligne, valeurs écrasées, constantes dans les formules,
   fonctions à risque, erreurs, liens externes, identités BZ = DZ, XI = CJ et ZH = BT − DT, marqueurs IFRS.
-- Le secteur choisi (Distribution, Énergie, Industrie) ajoute ses propres points à confirmer.
-- La synthèse donne un verdict, une note sur 5 par axe, les corrections prioritaires et une liste de
-  points économiques à confirmer.
+- **Audit sectoriel** (`presentation/js/audit.js`). Un référentiel décrit, pour un secteur :
+  - les blocs du business model ;
+  - les indicateurs à lire dans le classeur (libellés recherchés, unités, seuils) ;
+  - les indicateurs calculés et les règles d'alerte ;
+  - la matrice des risques, les tests de sensibilité attendus et la checklist.
+
+  Référentiels intégrés : Générique, Distribution, Industrie, et Énergie — centrale solaire PV.
+  Les seuils intégrés sont des repères indicatifs. L'utilisateur télécharge la trame (.xlsx),
+  y met ses propres seuils et sources, puis l'importe (.xlsx ou .json). Le référentiel reste dans le navigateur.
+- La revue se lit en huit onglets :
+  1. Dépôt ;
+  2. Synthèse, avec deux verdicts distincts : la mécanique du modèle (axes 1 à 3) et le projet (axe 4) ;
+  3. Business model, le chemin de la valeur bloc par bloc ;
+  4. Indicateurs, chaque valeur avec sa cellule source, corrigeable et validable par l'analyste ;
+  5. Risques, avec mitigants attendus et évaluation ;
+  6. Sensibilités ;
+  7. Checklist ;
+  8. Intégrité, le registre technique.
+- Pour un modèle de financement de projet (profil « projet »), l'absence d'états SYSCOHADA est un constat mineur.
+  Seule la zone chronologique est testée pour la cohérence des formules le long d'une ligne.
 - Le registre est filtrable. Pour chaque constat, l'analyste peut :
   - ajouter une note ;
   - requalifier la sévérité ;
   - l'écarter comme faux positif.
 
   Il peut aussi ajouter un constat manuel.
-- Une carte de chaleur croise les feuilles et les axes.
+- Une carte de chaleur, dans l'onglet Intégrité, croise les feuilles et les axes.
 - Les exports sont le registre `.xlsx` (Synthèse, Registre, Carte_chaleur) et la synthèse `.md`.
 - Une finalité externe (banque, investisseur, évaluation) fait passer les constats SYSCOHADA majeurs en critiques.
 
@@ -56,7 +73,8 @@ MODELE43/
 │       ├── zip.js         lecture et écriture xlsx sans bibliothèque (CompressionStream, CRC32)
 │       ├── moteur.js      moteur de calcul du modèle
 │       ├── gabarit.js     remplissage du gabarit Excel
-│       ├── revue.js       moteur de revue
+│       ├── revue.js       moteur de revue (intégrité, SYSCOHADA)
+│       ├── audit.js       audit sectoriel et référentiels
 │       └── app.js         interface
 ├── moteur/build_static.py construit site/index.html
 ├── tests/                 tests de non-régression (Node, LibreOffice)
@@ -86,6 +104,7 @@ change, puis committe `site/index.html`.
 | Moteur JS contre Excel | `python3 MODELE43/tests/test_moteur.py gabarit.xlsx carte.json dossier` | Remplit le gabarit pour les 3 scénarios et une variante en autres achats (RE), recalcule avec LibreOffice et compare toutes les valeurs (0 écart sur 5 944 valeurs). |
 | Remplissage | `node MODELE43/tests/remplir_demo.cjs gabarit.xlsx carte.json dossier` | Produit les classeurs de démonstration. |
 | Revue | `node MODELE43/tests/test_revue.cjs fichier.xlsx` | Affiche le registre (`EXPORT=1` écrit aussi le .xlsx et le .md). |
+| Audit sectoriel | `node MODELE43/tests/test_audit.cjs [fichier.xlsx [energie]]` | Teste les expressions, l'aller-retour du référentiel en .xlsx et .json, la lecture des indicateurs et les règles ; audite un classeur s'il est fourni. |
 
 Pour obtenir `gabarit.xlsx` et `carte.json` :
 

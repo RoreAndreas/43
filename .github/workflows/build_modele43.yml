@@ -50,6 +50,9 @@ jobs:
       - name: Vérifier la syntaxe des scripts
         run: for f in MODELE43/presentation/js/*.js; do node --check "$f"; done
 
+      - name: Tests du module d'audit sectoriel
+        run: node MODELE43/tests/test_audit.cjs
+
       - name: Construire la page
         run: python MODELE43/moteur/build_static.py
 

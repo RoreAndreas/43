@@ -7,7 +7,9 @@
   const Z = (typeof module !== 'undefined' && module.exports) ? require('./zip.js') : racine.M43.zip;
   const dec = new TextDecoder();
 
-  const AXES = ['Structure et lisibilité', 'Intégrité mécanique', 'Conformité SYSCOHADA', 'Cohérence économique'];
+  const AXES = ['Structure et lisibilité', 'Intégrité mécanique', 'Conformité SYSCOHADA', 'Cohérence économique et sectorielle'];
+  // constantes de conversion d'unité tolérées dans les formules (mois, pourcentages, milliers, millions, jours, heures)
+  const CONVERSIONS = new Set([12, 100, 1000, 1000000, 1e9, 365, 360, 24, 8760, 8766]);
   const SEVERITES = ['Critique', 'Majeur', 'Mineur', 'Observation'];
   const POIDS = { Critique: 2, Majeur: 1, Mineur: 0.25, Observation: 0 };
 
@@ -140,7 +142,7 @@
     const date = /\bDATE\s*\(/i.test(m);
     for (const x of m.matchAll(/(?<![A-Za-z0-9_.$À-ɏ])(\d+(?:\.\d+)?(?:[Ee][+-]?\d+)?)(%?)(?![\w(])/g)) {
       const v = +x[1];
-      if (v === 0 || v === 1) continue;
+      if (v === 0 || v === 1 || (!x[2] && CONVERSIONS.has(v))) continue;
       if (v === 2 && /\/\s*$/.test(m.slice(0, x.index))) continue;   // moyenne : (…)/2
       if (date && (v === 12 || v === 31)) continue;                  // DATE(année;12;31)
       out.push(x[1] + x[2]);
@@ -206,6 +208,34 @@
     return null;
   }
 
+  // la formule f (sur la feuille nomF si memeFeuille est faux) fait-elle référence à la cellule ref de la feuille cible ?
+  function dependDe(f, memeFeuille, nomCible, ref) {
+    const [, col, row] = /([A-Z]+)(\d+)/.exec(ref);
+    const n = Z.colVersNum(col), r = +row;
+    const m = masquerChaines(f);
+    const re = /((?:'(?:[^']|'')+'|[A-Za-z_À-ɏ][\w.À-ɏ]*)!)?\$?([A-Z]{1,3})\$?(\d+)(?::\$?([A-Z]{1,3})\$?(\d+))?(?![\w(])/g;
+    for (const x of m.matchAll(re)) {
+      const pre = x[1] ? x[1].slice(0, -1).replace(/^'|'$/g, '').replace(/''/g, "'") : null;
+      if (pre ? pre !== nomCible : !memeFeuille) continue;
+      const n1 = Z.colVersNum(x[2]), r1 = +x[3], n2 = x[4] ? Z.colVersNum(x[4]) : n1, r2 = x[5] ? +x[5] : r1;
+      if (n >= Math.min(n1, n2) && n <= Math.max(n1, n2) && r >= Math.min(r1, r2) && r <= Math.max(r1, r2)) return true;
+    }
+    return false;
+  }
+
+  // axe de temps : une ligne (parmi les 60 premières) d'au moins 6 années ou dates croissantes sur des colonnes contiguës
+  function enteteTemps(F, rows) {
+    const lignes = [...rows.keys()].filter((r) => r <= 60).sort((a, b) => a - b);
+    for (const r of lignes) {
+      const cs = rows.get(r).filter((c) => typeof c.v === 'number' && ((Number.isInteger(c.v) && c.v >= 1990 && c.v <= 2100) || (c.v >= 25569 && c.v <= 73051)));
+      let run = 1;
+      for (let i = 1; i < cs.length; i++) {
+        if (cs[i].n === cs[i - 1].n + 1 && cs[i].v > cs[i - 1].v) { run++; if (run >= 6) return { row: r, premiere: cs[i - run + 1].n }; } else run = 1;
+      }
+    }
+    return null;
+  }
+
   const lst = (arr, max = 12) => arr.slice(0, max).join(', ') + (arr.length > max ? ' … (+' + (arr.length - max) + ')' : '');
 
   function analyser(C, contexte = {}) {
@@ -230,10 +260,15 @@
     }
     const noms = visibles.map((F) => F.nom.toLowerCase());
     const aFeuille = (re) => noms.some((n) => re.test(n));
-    if (!aFeuille(/check|contr[ôo]le|v[ée]rif|integrit/)) add({ axe: 0, sev: 'Majeur', feuille: '(classeur)', cellules: '', regle: 'FAST 2.03',
+    // contrôle maître : une feuille dédiée, ou un contrôle général affiché en tête des feuilles
+    const controleTete = visibles.filter((F) => [...F.cellules.values()].some((c) => c.row <= 6 && typeof c.v === 'string' && /contr[ôo]les? (g[ée]n[ée]ral|ma[îi]tre|feuille)|master check|model check|checks?\s*[:=-]?\s*(ok|vrai|true)/i.test(c.v)));
+    if (controleTete.length) add({ axe: 0, sev: 'Observation', feuille: controleTete.slice(0, 6).map((F) => F.nom).join(', ') + (controleTete.length > 6 ? '…' : ''), cellules: '', regle: 'FAST 2.03',
+      constat: 'Contrôle maître affiché en tête de ' + controleTete.length + ' feuille(s), sans feuille de contrôles dédiée.',
+      reco: 'Vérifier que chaque contrôle remonte au contrôle général, et qu\'aucun n\'est neutralisé (valeur saisie à la place de la formule).' });
+    if (!controleTete.length && !aFeuille(/check|contr[ôo]le|v[ée]rif|integrit/)) add({ axe: 0, sev: 'Majeur', feuille: '(classeur)', cellules: '', regle: 'FAST 2.03',
       constat: 'Aucune feuille de contrôles (équilibre du bilan, trésorerie, résultat) ni contrôle maître.',
       reco: 'Créer une feuille Checks et remonter le contrôle maître en tête de chaque feuille.' });
-    if (!aFeuille(/sommaire|contents|toc|table des mati|couverture|cover|index|accueil/)) add({ axe: 0, sev: 'Mineur', feuille: '(classeur)', cellules: '',
+    if (!aFeuille(/sommaire|contents|toc|table des mati|couverture|cover|index|accueil|navig|menu|tdb|tableau de bord|dashboard/)) add({ axe: 0, sev: 'Mineur', feuille: '(classeur)', cellules: '',
       regle: 'FAST 2.06-01', constat: 'Pas de sommaire ni de page de couverture.', reco: 'Ajouter une couverture (projet, version, unité) et un sommaire.' });
     if (!aFeuille(/journal|log|limite|version|hypoth[èe]ses? de travail|notes?/)) add({ axe: 0, sev: 'Observation', feuille: '(classeur)', cellules: '',
       regle: 'FAST 2.06-02', constat: 'Pas de journal des versions ni de liste des limites du modèle.', reco: 'Documenter versions, limites et exceptions.' });
@@ -268,6 +303,7 @@
     /* ---- Axe 2 : intégrité mécanique ---- */
     if (C.iteratif) add({ axe: 1, sev: 'Majeur', feuille: '(classeur)', cellules: '', regle: 'FAST 1.01-11',
       constat: 'Le calcul itératif est activé : le modèle tolère des références circulaires.', reco: 'Supprimer la circularité (intérêts sur solde d\'ouverture ou moyen) puis désactiver l\'itératif.' });
+    const refs = [];
     for (const F of visibles) {
       const rows = lignesDe(F);
       let nf = 0, nc = 0, ncs = 0;
@@ -292,8 +328,7 @@
         }
       }
       stats.formules += nf; stats.constantes += nc; stats.erreurs += err.ref.length + err.autres.length;
-      if (err.ref.length) add({ axe: 1, sev: 'Critique', feuille: F.nom, cellules: lst(err.ref), regle: 'FAST 3.03-11',
-        constat: err.ref.length + ' cellule(s) en #REF! : une référence a été détruite.', reco: 'Reconstruire la formule à partir de la ligne voisine.' });
+      if (err.ref.length) refs.push([F, err.ref]);
       if (err.autres.length) add({ axe: 1, sev: 'Majeur', feuille: F.nom, cellules: lst(err.autres), regle: 'FAST 3.03-11',
         constat: err.autres.length + ' cellule(s) en erreur (#DIV/0!, #N/A, #VALUE!…) dans les valeurs enregistrées.', reco: 'Traiter la cause (division par zéro, recherche sans résultat) plutôt que masquer l\'erreur.' });
       if (cst.length) add({ axe: 1, sev: 'Mineur', feuille: F.nom, cellules: lst(cst.map((x) => x[0])), regle: 'FAST 3.04-01',
@@ -326,6 +361,9 @@
           reco: 'Séparer les inputs (feuille d\'hypothèses) des calculs et des sorties.' });
       }
       // cohérence des formules le long d'une ligne, bloc par bloc (un bloc = cellules contiguës)
+      // si la feuille a un axe de temps, seule la zone chronologique est testée (FAST : formule constante le long du temps)
+      const axe = enteteTemps(F, rows);
+      const debutTemps = axe ? axe.premiere : 0;
       let nDerive = 0, nTrou = 0;
       const derives = [], trous = [];
       for (const [r, cs] of rows) {
@@ -339,12 +377,13 @@
         const diffs = [], saisies = [];
         let ex = null, maj = null;
         for (const b of blocs) {
-          const fcs = b.filter((c) => c.f !== null);
-          for (const c of fcs) c._k = normaliser(c.f, c.row, c.n);
+          // seules les formules à résultat numérique (ou en erreur) : les libellés, codes et options calculés sont ignorés
+          const fcs = b.filter((c) => c.f !== null && c.n >= debutTemps && (typeof c.v === 'number' || c.t === 'e'));
+          for (const c of b) if (c.f !== null) c._k = normaliser(c.f, c.row, c.n);
           // valeur saisie entre deux formules identiques (en R1C1) : formule écrasée
           for (let i = 1; i < b.length - 1; i++) {
             const g = b[i - 1], c = b[i], d = b[i + 1];
-            if (estNombre(c) && g.f !== null && d.f !== null && g._k === d._k) saisies.push(c.col + c.row + ' = ' + c.v);
+            if (estNombre(c) && c.n >= debutTemps && g.f !== null && d.f !== null && typeof g.v === 'number' && typeof d.v === 'number' && g._k === d._k) saisies.push(c.col + c.row + ' = ' + c.v);
           }
           if (fcs.length < 4) continue;
           const formes = new Map();
@@ -367,11 +406,26 @@
         reco: 'Recopier la formule majoritaire sur toute la ligne, ou isoler le cas particulier sur une ligne dédiée.' });
       if (nDerive > derives.length) add({ axe: 1, sev: 'Majeur', feuille: F.nom, cellules: '', regle: 'FAST 3.02-01',
         constat: (nDerive - derives.length) + ' autre(s) ligne(s) avec des formules incohérentes (non détaillées).', reco: 'Voir les lignes signalées ci-dessus.' });
-      for (const d of trous) add({ axe: 1, sev: 'Majeur', feuille: F.nom, cellules: lst(d.cells, 6), regle: 'FAST 3.02-01',
-        constat: 'Valeur saisie au milieu d\'une ligne de formules' + (libelleLigne(F, d.r) ? ' « ' + libelleLigne(F, d.r) + ' »' : '') + ' : formule probablement écrasée.',
+      for (const d of trous) add({ axe: 1, sev: /contr[ôo]le|check|[ée]cart|equilibr/i.test(libelleLigne(F, d.r)) ? 'Critique' : 'Majeur', feuille: F.nom, cellules: lst(d.cells, 6), regle: 'FAST 3.02-01',
+        constat: (/contr[ôo]le|check|[ée]cart|equilibr/i.test(libelleLigne(F, d.r)) ? 'Contrôle neutralisé : valeur saisie dans la ligne de contrôle' : 'Valeur saisie au milieu d\'une ligne de formules') + (libelleLigne(F, d.r) ? ' « ' + libelleLigne(F, d.r) + ' »' : '') + ' : formule probablement écrasée.',
         reco: 'Rétablir la formule ; si la valeur est une hypothèse, la saisir dans une ligne d\'input.' });
       if (nTrou > trous.length) add({ axe: 1, sev: 'Majeur', feuille: F.nom, cellules: '', regle: 'FAST 3.02-01',
         constat: (nTrou - trous.length) + ' autre(s) ligne(s) avec des valeurs saisies au milieu de formules.', reco: 'Voir ci-dessus.' });
+    }
+
+    // #REF! : critique si d'autres formules en dépendent, majeur si la cellule est isolée
+    if (refs.length) {
+      const cibles = refs.flatMap(([F, l]) => l.slice(0, 40).map((x) => ({ F, ref: x.split(' ')[0], dep: 0 })));
+      for (const G of visibles) for (const c of G.cellules.values()) {
+        if (c.f === null || !/[A-Z]\$?\d/.test(c.f)) continue;
+        for (const k of cibles) if (!k.dep && dependDe(c.f, G === k.F, k.F.nom, k.ref)) k.dep = 1;
+      }
+      for (const [F, l] of refs) {
+        const dep = cibles.filter((k) => k.F === F && k.dep).map((k) => k.ref);
+        add({ axe: 1, sev: dep.length ? 'Critique' : 'Majeur', feuille: F.nom, cellules: lst(l), regle: 'FAST 3.03-11',
+          constat: l.length + ' cellule(s) en #REF! : une référence a été détruite' + (dep.length ? ' ; d\'autres formules en dépendent (' + lst(dep, 4) + ').' : ' ; aucune autre formule n\'en dépend (cellule isolée).'),
+          reco: dep.length ? 'Reconstruire la formule à partir de la ligne voisine, puis vérifier les résultats qui en dépendent.' : 'Supprimer ou reconstruire la cellule : elle ne pèse pas sur les résultats mais signale une suppression mal maîtrisée.' });
+      }
     }
 
     /* ---- Axe 3 : SYSCOHADA ---- */
@@ -393,8 +447,9 @@
       }
     }
     const absents = [['CR', 'compte de résultat (TA à XI)'], ['BI', 'bilan (AD à DZ)'], ['TFT', 'tableau des flux de trésorerie (ZA à ZH)']].filter(([k]) => !reperes[k]);
-    if (absents.length) add({ axe: 2, sev: 'Majeur', feuille: '(classeur)', cellules: '', regle: 'SYSCOHADA révisé, états de synthèse',
-      constat: 'États au format SYSCOHADA non trouvés : ' + absents.map((x) => x[1]).join(', ') + '. (Recherche des références de poste à deux lettres.)',
+    if (absents.length) add({ axe: 2, sev: contexte.profil === 'projet' ? 'Mineur' : 'Majeur', feuille: '(classeur)', cellules: '', regle: 'SYSCOHADA révisé, états de synthèse',
+      constat: 'États au format SYSCOHADA non trouvés : ' + absents.map((x) => x[1]).join(', ') + '. (Recherche des références de poste à deux lettres.)' +
+        (contexte.profil === 'projet' ? ' Acceptable pour une analyse de bancabilité ; requis pour les comptes statutaires de la société de projet.' : ''),
       reco: 'Présenter les états avec les références officielles, alimentés par un mapping des lignes de calcul.' });
     const valeursLigne = (rep, code) => {
       if (!rep || !rep.codes.has(code)) return null;
@@ -486,6 +541,11 @@
     const nb = Object.fromEntries(SEVERITES.map((s) => [s, compte(s)]));
     const verdict = nb.Critique ? 'Non fiable en l\'état' : nb.Majeur ? 'Utilisable sous réserve des corrections' : 'Fiable pour l\'usage prévu, sous réserve des points à confirmer';
     const ton = nb.Critique ? 'warn' : nb.Majeur ? 'accent' : 'green';
+    // deux lectures : la mécanique du classeur (axes 1 à 3) et le projet lui-même (axe 4)
+    const meca = actifs.filter((s) => s.axe < 3), eco = actifs.filter((s) => s.axe === 3);
+    const n = (L, sev) => L.filter((s) => s.sev === sev).length;
+    const modele = n(meca, 'Critique') ? ['Non fiable en l\'état', 'warn'] : n(meca, 'Majeur') ? ['Utilisable sous réserve des corrections', 'accent'] : ['Fiable pour l\'usage prévu', 'green'];
+    const projet = n(eco, 'Critique') ? ['Fragile : conditions préalables à lever', 'warn'] : n(eco, 'Majeur') ? ['Défendable sous conditions', 'accent'] : ['Solide au regard des points vérifiés', 'green'];
     const carte = {};
     for (const s of actifs) {
       for (const f of String(s.feuille).split(', ')) {
@@ -495,7 +555,8 @@
         if (s.sev === 'Critique' || s.sev === 'Majeur') carte[k][4]++;
       }
     }
-    return { actifs, nb, notes, verdict, ton, carte };
+    return { actifs, nb, notes, verdict, ton, carte, modele: { verdict: modele[0], ton: modele[1], nb: Object.fromEntries(SEVERITES.map((x) => [x, n(meca, x)])) },
+      projet: { verdict: projet[0], ton: projet[1], nb: Object.fromEntries(SEVERITES.map((x) => [x, n(eco, x)])) } };
   }
 
   /* ------------------------------------------------------------------ */
@@ -541,7 +602,7 @@
   async function exporterRegistre(A, meta = {}) {
     const Sy = synthese(A);
     const syn = [['Rubrique', 'Valeur'], ['Classeur revu', meta.fichier || ''], ['Date de la revue', meta.date || ''], ['Finalité', meta.finalite || ''],
-      ['Verdict', Sy.verdict], ...AXES.map((a, i) => ['Note — ' + a + ' (/5)', Sy.notes[i]]), ...SEVERITES.map((s) => ['Constats ' + s.toLowerCase() + 's', Sy.nb[s]]),
+      ['Verdict — mécanique du modèle', Sy.modele.verdict], ['Verdict — projet (axe 4' + (meta.referentiel ? ', référentiel ' + meta.referentiel : '') + ')', Sy.projet.verdict], ['Verdict global', Sy.verdict], ...AXES.map((a, i) => ['Note — ' + a + ' (/5)', Sy.notes[i]]), ...SEVERITES.map((s) => ['Constats ' + s.toLowerCase() + 's', Sy.nb[s]]),
       ['Constats écartés par l\'analyste', A.signaux.length - Sy.actifs.length], ['Feuilles', A.stats.feuilles], ['Formules', A.stats.formules],
       ['Valeurs saisies', A.stats.constantes], ['Cellules en erreur', A.stats.erreurs],
       ['Méthode', 'Signaux automatiques (modele43) sur la grille du Mode B, à confirmer par l\'analyste. Le classeur n\'a pas été modifié.']];
@@ -553,6 +614,7 @@
       { nom: 'Synthèse', lignes: syn, largeurs: [38, 90] },
       { nom: 'Registre', lignes: reg, largeurs: [7, 22, 11, 9, 18, 30, 60, 50, 22, 55, 30] },
       { nom: 'Carte_chaleur', lignes: ch, largeurs: [24, 14, 14, 14, 14, 10, 14] },
+      ...(meta.feuilles || []),
     ]);
   }
 
@@ -561,7 +623,9 @@
     const l = [];
     l.push('# Synthèse de revue : « ' + (meta.fichier || 'classeur') + ' »', '');
     l.push('**Mode B (revue).** Revue automatique modele43 du ' + (meta.date || '') + ', à confirmer par l\'analyste. Le classeur n\'a pas été modifié.', '');
-    l.push('## Verdict', '', '**' + Sy.verdict + '.**' + (meta.finalite ? ' Finalité déclarée : ' + meta.finalite + '.' : ''), '');
+    l.push('## Verdict', '', (meta.finalite ? 'Finalité déclarée : ' + meta.finalite + '.' : ''), '',
+      '- **Mécanique du modèle** (axes 1 à 3) : ' + Sy.modele.verdict + '.',
+      '- **Projet** (axe 4' + (meta.referentiel ? ', référentiel « ' + meta.referentiel + ' »' : '') + ') : ' + Sy.projet.verdict + '.', '');
     l.push('| Axe | Note /5 | Constats |', '|---|---|---|');
     AXES.forEach((a, i) => l.push('| ' + a + ' | ' + Sy.notes[i] + ' | ' + Sy.actifs.filter((s) => s.axe === i).length + ' |'));
     l.push('', '**Constats par sévérité :** ' + SEVERITES.map((s) => Sy.nb[s] + ' ' + s.toLowerCase() + (Sy.nb[s] > 1 ? 's' : '')).join(', ') + '.', '');
@@ -571,6 +635,7 @@
       prio.forEach((s, i) => l.push((i + 1) + '. **' + s.id + ' — ' + s.feuille + (s.cellules ? ' (' + s.cellules + ')' : '') + '** : ' + s.constat + ' ' + s.reco));
       l.push('');
     }
+    if (meta.sections) l.push(...meta.sections, '');
     l.push('## Carte de chaleur', '', '| Feuille | ' + AXES.map((a, i) => 'Axe ' + (i + 1)).join(' | ') + ' | dont critiques et majeurs |', '|---|---|---|---|---|---|');
     for (const [k, v] of Object.entries(Sy.carte)) l.push('| ' + k + ' | ' + v.slice(0, 4).join(' | ') + ' | ' + v[4] + ' |');
     l.push('', '## Périmètre et limites', '',
@@ -581,7 +646,7 @@
     return l.join('\n');
   }
 
-  const api = { AXES, SEVERITES, lireClasseur, analyser, synthese, exporterRegistre, markdown, normaliser, constantes, profondeurSi, decaler };
+  const api = { AXES, SEVERITES, lireClasseur, analyser, synthese, exporterRegistre, markdown, normaliser, constantes, profondeurSi, decaler, classeur, dependDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   racine.M43 = racine.M43 || {};
   racine.M43.revue = api;

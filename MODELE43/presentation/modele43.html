@@ -274,6 +274,47 @@
   .liens input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
   .pile { display: grid; gap: 18px; min-width: 0; }
   .sous-vues button.is-res { margin-left: 10px; }
+  /* revue sectorielle */
+  .tiles.t3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tile-sub { font: 400 10.5px/1.3 var(--sans); color: var(--muted); }
+  .puce { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; background: var(--muted-2); flex: none; }
+  .puce.is-green { background: var(--green); } .puce.is-warn { background: var(--warn); } .puce.is-amber { background: #c48a1c; }
+  .ref-desc { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--tile); }
+  .bouton.fichier { position: relative; overflow: hidden; cursor: pointer; }
+  .bouton.fichier input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .equation { font: 400 12px/1.6 var(--mono); }
+  .bm-chaine { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; counter-reset: bloc; }
+  .bm-bloc { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-top: 3px solid var(--green-bar); border-radius: 10px; background: var(--surface); counter-increment: bloc; }
+  .bm-bloc.is-amber { border-top-color: #c48a1c; } .bm-bloc.is-warn { border-top-color: var(--warn); }
+  .bm-titre { font: 500 13px/1.3 var(--sans); color: var(--ink); }
+  .bm-titre::before { content: counter(bloc) ' · '; font: 400 11px/1 var(--mono); color: var(--muted); }
+  .bm-kpis { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: 6px 10px; margin: 0; font: 400 12px/1.4 var(--sans); }
+  .bm-kpis dt { color: var(--ink-3); display: flex; align-items: baseline; } .bm-kpis dd { margin: 0; font: 400 12px/1.4 var(--mono); text-align: right; color: var(--ink); white-space: nowrap; }
+  .bm-kpis dd.is-warn { color: var(--warn); font-weight: 500; }
+  .bm-alertes { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font: 400 11.5px/1.45 var(--sans); color: var(--ink-3); }
+  .bm-bloc footer { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: auto; padding-top: 4px; }
+  .bm-kpis-l { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 5px; font: 400 12px/1.45 var(--sans); color: var(--ink-3); }
+  .kpi-liste { display: grid; gap: 0; }
+  .kpi { padding: 10px 0; border-bottom: 1px solid var(--line); display: grid; gap: 5px; }
+  .kpi:last-child { border-bottom: 0; }
+  .kpi-tete { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.9fr) minmax(0, 1fr) auto auto auto; gap: 12px; align-items: center; }
+  .kpi-lib { font: 400 12.5px/1.4 var(--sans); color: var(--ink-2); }
+  .kpi-val { font: 500 13px/1 var(--mono); text-align: right; color: var(--ink); } .kpi-val.is-warn { color: var(--warn); }
+  .kpi-seuil { font: 400 11px/1.3 var(--mono); color: var(--ink-4); }
+  .kpi-valide { display: flex; gap: 5px; align-items: center; font: 400 11px/1 var(--sans); color: var(--muted); cursor: pointer; } .kpi-valide input { accent-color: var(--green); }
+  .kpi-src { font: 400 11px/1.5 var(--sans); color: var(--muted); }
+  .kpi-corr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; padding: 12px; margin-top: 4px; border-radius: 8px; background: var(--tile); align-items: end; }
+  .risques { display: grid; gap: 12px; }
+  .risque { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  .risque header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .risque-eval { margin-left: auto; width: 160px; }
+  .risque-txt { margin: 0; font: 500 13px/1.45 var(--sans); color: var(--ink); }
+  select.is-green { color: var(--green); border-color: var(--green-soft) !important; } select.is-warn { color: var(--warn); border-color: var(--warn-soft) !important; } select.is-amber { color: var(--amber); }
+  .questions { display: grid; gap: 0; }
+  .question { display: grid; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line); } .question:last-child { border-bottom: 0; }
+  .question-tete { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+  .question-txt { font: 400 12.5px/1.5 var(--sans); color: var(--ink-2); }
+  .question-txt small { display: block; font: 400 11px/1.4 var(--sans); color: var(--muted); margin-top: 3px; }
   @media (max-width: 900px) { .modeles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 8px;
     font: 400 12px/1.4 var(--sans); z-index: 60; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
@@ -282,11 +323,15 @@
     .params { grid-template-columns: minmax(0, 1fr); }
     .result { position: static; }
     .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bm-chaine { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kpi-tete { grid-template-columns: minmax(0, 1fr) auto auto; } .kpi-seuil, .kpi-valide { display: none; }
     .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 620px) {
     .top-inner, .sous-barre, .params, .pleine { padding-left: 16px; padding-right: 16px; }
     .grid-2, .grid-3, .grid-4 { grid-template-columns: minmax(0, 1fr); }
+    .bm-chaine, .kpi-corr, .tiles.t3 { grid-template-columns: minmax(0, 1fr); }
+    .question-tete { grid-template-columns: minmax(0, 1fr); } .question-tete .constat-id { display: none; }
     .constat-tete { grid-template-columns: 44px minmax(0, 1fr); }
     .constat-tete .sev, .constat-axe { display: none; }
     .constat-corps { padding-left: 16px; }
@@ -360,17 +405,22 @@
     <p>Le jeu de démonstration contient des données <b>fictives</b> ; il sert à explorer l'outil, jamais à présenter des chiffres.</p>
     <h3>02 · Revoir un modèle (Mode B)</h3>
     <ol>
-      <li>Déposez un classeur .xlsx ou .xlsm. Il est lu localement et n'est jamais modifié.</li>
-      <li>L'outil produit des <b>signaux</b> vérifiables (cellule, formule, écart) sur les quatre axes de la grille : structure, intégrité mécanique, conformité SYSCOHADA, cohérence économique.</li>
-      <li>Dans le <b>Registre</b>, confirmez ou écartez chaque signal, annotez-le, ajoutez vos propres constats. Les notes /5 et le verdict se mettent à jour.</li>
-      <li>Exportez le registre (Excel) et la synthèse (Markdown).</li>
+      <li><b>Dépôt</b> : choisissez la finalité et le <b>référentiel sectoriel</b>, puis déposez un classeur .xlsx ou .xlsm. Il est lu localement et n'est jamais modifié.</li>
+      <li><b>Synthèse</b> : deux verdicts séparés, la mécanique du modèle (axes 1 à 3) et le projet lui-même (axe 4 : business model et secteur), puis les messages clés.</li>
+      <li><b>Business model</b> : le chemin de la valeur, bloc par bloc (pour le solaire : ressource, contrat d'achat, investissement, financement, couverture, fiscalité), avec les indicateurs et alertes de chaque bloc.</li>
+      <li><b>Indicateurs</b> : les valeurs lues dans le classeur, chacune avec sa cellule source, comparées aux seuils du référentiel. Corrigez celles qui sont mal ciblées (phase, scénario, unité) et cochez « validé ».</li>
+      <li><b>Risques</b>, <b>Sensibilités</b>, <b>Checklist</b> : la matrice des risques et ses mitigants, les tests de résistance attendus, les questions et la preuve attendue. Vous évaluez, l'outil consigne.</li>
+      <li><b>Intégrité</b> : le registre des constats techniques ; confirmez, écartez, annotez, ajoutez. Exportez le dossier de revue (Excel) et la synthèse (Markdown).</li>
     </ol>
+    <h3>Votre référentiel</h3>
+    <p>Téléchargez la trame (.xlsx) depuis l'onglet Dépôt, remplacez les seuils indicatifs par ceux de votre maison et citez leur source. Complétez les libellés recherchés, les règles d'alerte, les risques et les questions, puis importez le fichier. Il reste dans ce navigateur. Les seuils livrés avec l'outil sont des repères indicatifs, pas une norme.</p>
     <h3>Barème</h3>
     <p>Note d'un axe = 5 − 2 × critiques − 1 × majeurs − 0,25 × mineurs, plancher 1. Verdict : un constat critique rend le modèle non fiable en l'état ; un majeur le rend utilisable sous réserve des corrections.</p>
     <h3>Limites</h3>
     <ul>
       <li>La revue lit les valeurs enregistrées par Excel ; elle ne recalcule pas le classeur.</li>
-      <li>L'axe 4 (cohérence économique) demande le jugement de l'analyste : l'outil ne fait que signaler.</li>
+      <li>L'axe 4 (cohérence économique et sectorielle) demande le jugement de l'analyste : l'outil lit, compare et signale ; il ne conclut pas à votre place.</li>
+      <li>La lecture des indicateurs repose sur les libellés : vérifiez toujours la cellule source avant de valider.</li>
       <li>Les taux fiscaux ne sont jamais inventés : confirmez-les avec le Code général des impôts et la loi de finances en vigueur.</li>
     </ul>
   </div>

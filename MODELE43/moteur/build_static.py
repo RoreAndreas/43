@@ -4,7 +4,7 @@
 1. Génère le gabarit Excel vierge et sa carte d'inputs avec
    modele_vierge/outils/generer_modele.py (source unique du modèle).
 2. Embarque le gabarit (base64) et la carte (JSON) dans la page.
-3. Insère les scripts dans l'ordre : zip, moteur, gabarit, revue, app.
+3. Insère les scripts dans l'ordre : zip, moteur, gabarit, revue, audit, app.
 
 Usage : python3 MODELE43/moteur/build_static.py
 """
@@ -22,7 +22,7 @@ GENERATEUR = DEPOT / 'modele_vierge' / 'outils' / 'generer_modele.py'
 PAGE = RACINE / 'presentation' / 'modele43.html'
 JS = RACINE / 'presentation' / 'js'
 SORTIE = RACINE / 'site' / 'index.html'
-ORDRE = ['zip.js', 'moteur.js', 'gabarit.js', 'revue.js', 'app.js']
+ORDRE = ['zip.js', 'moteur.js', 'gabarit.js', 'revue.js', 'audit.js', 'app.js']
 
 
 def main():
