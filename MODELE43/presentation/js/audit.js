@@ -392,8 +392,29 @@
         importance: String(k.importance || 'Moyenne') })).filter((k) => k.id && k.risque),
       sensibilites: (r.sensibilites || []).map((k) => ({ id: String(k.id).trim(), test: String(k.test || ''), description: String(k.description || ''), motifs: liste(k.motifs) })).filter((k) => k.id && k.test),
       questions: (r.questions || []).map((k) => ({ id: String(k.id).trim(), bloc: String(k.bloc || ''), question: String(k.question || ''), preuve: String(k.preuve || ''), importance: String(k.importance || 'Moyenne') })).filter((k) => k.id && k.question),
+      marche: normaliserMarche(r.marche),
     };
     return out;
+  }
+  /* Données de marché : par indicateur, une fourchette (bas, central, haut) et sa source. Jamais pré-remplies. */
+  function normaliserMarche(m) {
+    const l = Array.isArray(m) ? m : Object.entries(m || {}).map(([id, x]) => Object.assign({ id }, x));
+    const out = {};
+    for (const x of l) {
+      const id = String(x.id || '').trim();
+      if (!id) continue;
+      const o = { bas: nombre(x.bas ?? x.marche_bas), central: nombre(x.central ?? x.marche_central), haut: nombre(x.haut ?? x.marche_haut),
+        source: String(x.source || x.marche_source || ''), date: x.date instanceof Date ? x.date.toISOString().slice(0, 10) : String(x.date ?? x.marche_date ?? ''), commentaire: String(x.commentaire || '') };
+      if (o.bas !== null || o.central !== null || o.haut !== null || o.source) out[id] = o;
+    }
+    return out;
+  }
+  /** Position d'une valeur dans la fourchette de marché. */
+  function comparer(v, M) {
+    if (v === null || v === undefined || !isFinite(v) || !M) return { position: 'nd' };
+    const bas = M.bas ?? null, haut = M.haut ?? null, c = M.central ?? null;
+    const position = bas !== null && v < bas ? 'dessous' : haut !== null && v > haut ? 'dessus' : bas !== null || haut !== null ? 'dans' : c !== null ? 'central' : 'nd';
+    return { position, ecart: c !== null && c !== 0 ? (v - c) / Math.abs(c) : null };
   }
   function valider(ref) {
     const msg = [];
@@ -414,7 +435,7 @@
     prendre: /^prendre/, conversions: /^conversions?/, plausible_min: /^plausible.*min/, plausible_max: /^plausible.*max/, min: /^(seuil )?min/, max: /^(seuil )?max/, source_seuil: /^source (du )?seuil/,
     severite: /^severite/, requis: /^requis|obligatoire/, commentaire: /^commentaire|note/, formule: /^formule/, condition: /^condition/, constat: /^constat/, reco: /^reco/, source: /^source$/,
     categorie: /^categorie/, risque: /^risque$/, indicateurs: /^indicateurs? lies|^indicateurs$/, mitigants: /^mitigants?|^attenuation/, importance: /^importance|poids/, test: /^test/, description: /^description/,
-    question: /^question/, preuve: /^preuve/,
+    question: /^question/, preuve: /^preuve/, marche_bas: /^(marche )?bas$/, marche_central: /^(marche )?(central|median|mediane|moyen|moyenne)$/, marche_haut: /^(marche )?haut$/, date: /^date/,
   };
   function depuisClasseur(C) {
     const feuille = (re) => C.feuilles.find((F) => re.test(norm(F.nom)));
@@ -439,17 +460,21 @@
     return normaliserRef({ id: meta.id || meta.identifiant, nom: meta.nom, version: meta.version, source: meta.source, secteur: meta.secteur, profil: /projet/.test(norm(meta.profil)) ? 'projet' : 'entreprise',
       equation: meta.equation, description: meta.description,
       blocs: table(feuille(/^blocs?/)), indicateurs: table(feuille(/^indicateurs?/)), calculs: table(feuille(/^calculs?/)), regles: table(feuille(/^regles?/)),
-      risques: table(feuille(/^risques?/)), sensibilites: table(feuille(/^sensibilites?/)), questions: table(feuille(/^questions?|^checklist/)) });
+      risques: table(feuille(/^risques?/)), sensibilites: table(feuille(/^sensibilites?/)), questions: table(feuille(/^questions?|^checklist/)),
+      marche: table(feuille(/^marche|^donnees de marche|^benchmark/)).map((o) => ({ id: o.id, bas: o.marche_bas, central: o.marche_central, haut: o.marche_haut, source: o.source, date: o.date, commentaire: o.commentaire })) });
   }
   async function lireReferentiel(octets, nomFichier) {
     if (/\.json$/i.test(nomFichier)) return depuisJson(new TextDecoder().decode(octets));
     const C = await Rv.lireClasseur(octets);
     return depuisClasseur(C);
   }
-  async function versClasseur(ref) {
+  async function versClasseur(ref, marche) {
+    const M = marche || ref.marche || {};
+    const tous = [...ref.indicateurs, ...ref.calculs];
     const fmtConv = (o) => Object.entries(o || {}).map(([k, v]) => k + '=' + v).join(' ; ');
     const lisez = [['Clé', 'Valeur'], ['id', ref.id], ['nom', ref.nom], ['version', ref.version], ['source', ref.source], ['secteur', ref.secteur], ['profil', ref.profil === 'projet' ? 'projet' : 'entreprise'],
-      ['equation', ref.equation], ['description', ref.description], [], ['Mode d\'emploi', 'Une ligne par élément. Les listes se séparent par « ; ». Les motifs sont des expressions régulières sans accents ni majuscules (« ^tri projet$ »). ' +
+      ['equation', ref.equation], ['description', ref.description], [], ['Données de marché', 'Onglet « Marché » : pour chaque indicateur, la fourchette observée sur le marché (bas, central, haut), dans l\'unité indiquée, avec sa source et sa date. ' +
+        'Ces données servent à comparer les chiffres figés du modèle. Laissez vide ce que vous ne savez pas sourcer.'], ['Mode d\'emploi', 'Une ligne par élément. Les listes se séparent par « ; ». Les motifs sont des expressions régulières sans accents ni majuscules (« ^tri projet$ »). ' +
       'Un motif « ancre => libellé » cherche le libellé dans les 6 lignes sous l\'ancre (ex. « ^adscr$ => ^minimum$ »). Les seuils en % s\'écrivent en décimal (0,15) ou avec % (15 %). ' +
       'Les formules et conditions utilisent les identifiants des indicateurs, + - * / ^, < <= > >= == !=, et, ou, non, min(), max(), abs(), si(c, a, b), present(x), nz(x), nd() (valeur absente).']];
     return Rv.classeur([
@@ -467,6 +492,9 @@
         largeurs: [8, 24, 50, 30, 70, 11] },
       { nom: 'Sensibilités', lignes: [['id', 'test', 'description', 'motifs'], ...ref.sensibilites.map((k) => [k.id, k.test, k.description, k.motifs.join(' ; ')])], largeurs: [8, 34, 60, 50] },
       { nom: 'Questions', lignes: [['id', 'bloc', 'question', 'preuve attendue', 'importance'], ...ref.questions.map((k) => [k.id, k.bloc, k.question, k.preuve, k.importance])], largeurs: [8, 12, 80, 50, 11] },
+      { nom: 'Marché', lignes: [['id', 'indicateur', 'unité', 'bas', 'central', 'haut', 'source', 'date', 'commentaire'],
+        ...tous.map((k) => { const m = M[k.id] || {}; return [k.id, k.libelle, k.unite, m.bas ?? '', m.central ?? '', m.haut ?? '', m.source || '', m.date || '', m.commentaire || '']; })],
+        largeurs: [16, 44, 14, 12, 12, 12, 50, 12, 40] },
     ]);
   }
 
@@ -786,7 +814,7 @@
     return l;
   }
 
-  const api = { FAMILLES, QUESTIONS_FAST, QUESTIONS_MODELE, grille, feuilleGrille, markdownGrille, REFERENTIELS, auditer, bilan, formater, seuilTexte, lireReferentiel, versClasseur, depuisJson, depuisClasseur, normaliserRef, valider, feuillesExport, sectionsMarkdown,
+  const api = { normaliserMarche, comparer, FAMILLES, QUESTIONS_FAST, QUESTIONS_MODELE, grille, feuilleGrille, markdownGrille, REFERENTIELS, auditer, bilan, formater, seuilTexte, lireReferentiel, versClasseur, depuisJson, depuisClasseur, normaliserRef, valider, feuillesExport, sectionsMarkdown,
     compiler, evaluer, lireAdresse, norm };
   if (estNode) module.exports = api;
   racine.M43 = racine.M43 || {};

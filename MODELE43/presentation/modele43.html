@@ -297,7 +297,7 @@
   .kpi-liste { display: grid; gap: 0; }
   .kpi { padding: 10px 0; border-bottom: 1px solid var(--line); display: grid; gap: 5px; }
   .kpi:last-child { border-bottom: 0; }
-  .kpi-tete { display: grid; grid-template-columns: 10px minmax(0, 1.7fr) minmax(0, 0.8fr) minmax(0, 0.9fr) auto; gap: 14px; align-items: center; }
+  .kpi-tete { display: grid; grid-template-columns: minmax(0, 1fr) 150px 190px; gap: 16px; align-items: center; }
   .kpi-lib { font: 500 13px/1.4 var(--sans); color: var(--ink); }
   .kpi-lib small { display: block; font: 400 11px/1.4 var(--sans); color: var(--muted); margin-top: 2px; }
   .kpi-val { font-size: 14px !important; }
@@ -359,6 +359,45 @@
   .gq-constats li { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; font: 400 12.5px/1.45 var(--sans); color: var(--ink-2); }
   .gq-constats small { display: block; color: var(--muted); font-size: 11.5px; }
   .gq-constats .sev { justify-self: start; }
+  .compteur.is-warn { background: var(--warn-soft) !important; color: var(--warn) !important; } .compteur.is-ok { background: var(--green-soft) !important; color: var(--green) !important; }
+  .barre-action { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 18px; border: 1px solid var(--accent-chip); border-radius: 10px; background: var(--accent-tint); position: sticky; bottom: 12px; z-index: 5; }
+  .vide-etape { display: grid; gap: 14px; justify-items: start; padding: 32px; border: 1px dashed var(--muted-2); border-radius: 12px; background: var(--surface); }
+  .vide-etape p { margin: 0; font: 400 15px/1.5 var(--sans); }
+  .verdict-ligne { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 20px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+  .verdict-ligne > div:first-child { display: grid; gap: 4px; }
+  .verdict-ligne .titre { font: 600 20px/1.2 var(--sans); }
+  .verdict-ligne.is-warn { background: var(--warn-tint); border-color: var(--warn-soft); } .verdict-ligne.is-warn .titre { color: var(--warn); }
+  .verdict-ligne.is-accent { background: var(--accent-tint); border-color: var(--accent-chip); } .verdict-ligne.is-accent .titre { color: var(--accent); }
+  .verdict-ligne.is-green { background: var(--green-tint); border-color: var(--green-soft); } .verdict-ligne.is-green .titre { color: var(--green); }
+  .verdict-ligne .chiffres { display: flex; gap: 18px; flex-wrap: wrap; font: 400 12.5px/1.3 var(--sans); color: var(--ink-3); }
+  .verdict-ligne .chiffres b { font: 600 18px/1 var(--sans); color: var(--ink); margin-right: 4px; }
+  .verdict.cliquable { text-align: left; cursor: pointer; font-family: inherit; } .verdict.cliquable:hover { box-shadow: 0 0 0 2px var(--line); }
+  .verdict-lien { font: 400 12px/1 var(--sans); color: var(--accent); margin-top: 4px; }
+  .a-retenir { align-items: start; }
+  table.simple td, table.simple th { vertical-align: middle; }
+  table.simple td.lib { white-space: normal; font: 400 13px/1.4 var(--sans); color: var(--ink-2); }
+  table.simple td.lib small { display: block; margin-top: 2px; font: 400 11px/1.35 var(--sans); color: var(--muted); }
+  table.simple tr.groupe td { padding-top: 16px; font: 500 10.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); border-bottom: 1px solid var(--line); background: none; }
+  table.comparaison td.pos { min-width: 230px; } table.comparaison td.marche { min-width: 150px; } table.comparaison td.act { text-align: right; width: 70px; }
+  table.comparaison td.pos .chip { margin-top: 6px; }
+  .rb { position: relative; display: block; height: 14px; width: 200px; max-width: 100%; }
+  .rb::before { content: ''; position: absolute; left: 0; right: 0; top: 6px; height: 2px; background: var(--line); border-radius: 2px; }
+  .rb-band { position: absolute; top: 3px; height: 8px; border-radius: 4px; background: var(--green-soft); }
+  .rb-c { position: absolute; top: 1px; width: 2px; height: 12px; margin-left: -1px; background: var(--green); }
+  .rb-v { position: absolute; top: 2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px #fff; }
+  tr.m-edit td { background: var(--tile); }
+  .m-champs { display: grid; grid-template-columns: repeat(3, minmax(0, 120px)) minmax(0, 1fr) 110px; gap: 10px 12px; align-items: end; margin-bottom: 10px; }
+  .gq-ligne { width: 100%; display: grid; grid-template-columns: 120px minmax(0, 1fr) 16px; gap: 14px; align-items: center; padding: 8px 0; border: 0; background: none; text-align: left; cursor: pointer; font-family: inherit; }
+  .gq-ligne:hover .gq-txt { color: var(--accent); }
+  .gq-txt { font: 400 13px/1.45 var(--sans); color: var(--ink); } .gq-txt small { display: block; margin-top: 2px; font: 400 11.5px/1.4 var(--sans); color: var(--muted); }
+  .gq-fl { font: 400 14px/1 var(--mono); color: var(--muted-2); }
+  .gq-corps { padding: 0 0 14px 134px !important; }
+  .gq-reponse { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 10px; }
+  .voir-tout { margin-top: 10px; }
+  .muet { color: var(--muted-2); }
+  .lien.petit { font-size: 12px; }
+  table.comparaison td.pos small { display: block; margin-top: 3px; font: 400 11px/1.3 var(--sans); color: var(--muted); }
+  @media (max-width: 720px) { .gq-ligne { grid-template-columns: minmax(0, 1fr) 16px; } .gq-ligne .etat-g { grid-column: 1 / -1; } .gq-corps { padding-left: 0 !important; } .gq-reponse, .m-champs { grid-template-columns: minmax(0, 1fr); } }
   .sommaire { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
   .sommaire > span { font: 500 10.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-right: 6px; }
   .sommaire button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--tile); font: 400 12px/1 var(--sans); color: var(--ink-3); cursor: pointer; }
@@ -410,7 +449,7 @@
     .result { position: static; }
     .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .bm-chaine { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .kpi-tete { grid-template-columns: 10px minmax(0, 1fr) auto; } .kpi-seuil { display: none; } .kpi-actions { grid-column: 2 / -1; justify-content: flex-start; }
+    .kpi-tete { grid-template-columns: minmax(0, 1fr) auto; } .kpi-actions { grid-column: 1 / -1; justify-content: flex-start; }
     .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 620px) {
@@ -491,12 +530,14 @@
     <p>Le jeu de démonstration contient des données <b>fictives</b> ; il sert à explorer l'outil, jamais à présenter des chiffres.</p>
     <h3>02 · Revoir un modèle (Mode B)</h3>
     <ol>
-      <li><b>Secteur et fichier</b> : choisissez le type de projet (Générique, Distribution, Énergie solaire, Industrie ou votre référentiel), indiquez pour qui est le modèle, puis déposez le fichier .xlsx ou .xlsm. Il est lu sur votre poste et n'est jamais modifié.</li>
-      <li><b>Vérifier les chiffres</b> : l'outil retrouve les chiffres clés grâce à leurs libellés et affiche la cellule lue. Cliquez « ✓ Juste » ou « Corriger » (autre valeur trouvée, saisie, ou cellule).</li>
-      <li><b>Rapport</b> : deux réponses (le fichier Excel est-il fiable ? le projet tient-il la route ?), les points à retenir, le business model maillon par maillon et les corrections à demander. Les risques, tests de sensibilité, questions à poser et constats techniques sont dépliables sous « Pour aller plus loin ». Téléchargez le rapport Excel.</li>
+      <li><b>Fichier</b> : choisissez le secteur, indiquez pour qui est le modèle, déposez le fichier .xlsx ou .xlsm. Il est lu sur votre poste et n'est jamais modifié.</li>
+      <li><b>Modèle</b> : le fichier Excel est-il fiable ? Les erreurs Excel (#REF!, #VALUE!…) avec leur impact, les corrections à demander, et les questions FAST et SYSCOHADA. Seuls les points à traiter sont affichés.</li>
+      <li><b>Données du secteur</b> : les chiffres clés lus dans le fichier (puissance, production, tarif, CAPEX, dette, DSCR, TRI…). Pour chacun, « Juste » ou « Corriger », puis <b>figez</b> les données.</li>
+      <li><b>Comparaison marché</b> : les données figées face aux fourchettes de marché de votre référentiel (bas, central, haut, source). Saisissez-les ligne par ligne ou importez-les ; on y trouve aussi les alertes de cohérence, les questions à poser au porteur du projet, les risques et les tests de sensibilité.</li>
+      <li><b>Synthèse</b> : deux réponses (le fichier est-il fiable ? le projet tient-il la route ?), l'essentiel à corriger et à justifier, et les exports Excel et texte.</li>
     </ol>
-    <h3>Votre référentiel</h3>
-    <p>Dépliez « Utiliser votre propre référentiel » à l'étape 1, téléchargez la trame (.xlsx), remplacez les seuils indicatifs par ceux de votre maison et citez leur source. Complétez les libellés recherchés, les règles d'alerte, les risques et les questions, puis importez le fichier. Il reste dans ce navigateur. Les seuils livrés avec l'outil sont des repères indicatifs, pas une norme.</p>
+    <h3>Votre référentiel de marché</h3>
+    <p>Le référentiel d'un secteur décrit les données à lire dans le fichier et, dans son onglet « Marché », la fourchette observée sur le marché pour chacune (bas, central, haut, source, date). Aucune donnée de marché n'est livrée avec l'outil : les repères indicatifs affichés en gris ne sont pas des données de marché. Téléchargez le référentiel depuis l'étape 1 ou l'étape 4, remplissez l'onglet « Marché », puis importez-le. Les saisies faites à l'étape 4 restent dans ce navigateur et partent dans le référentiel téléchargé.</p>
     <h3>Barème</h3>
     <p>Note d'un axe = 5 − 2 × critiques − 1 × majeurs − 0,25 × mineurs, plancher 1. Verdict : un constat critique rend le modèle non fiable en l'état ; un majeur le rend utilisable sous réserve des corrections.</p>
     <h3>Limites</h3>

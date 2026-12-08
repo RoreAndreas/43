@@ -63,6 +63,20 @@ const Z = require('../presentation/js/zip.js');
   assert.strictEqual(X2.parId.dscr_min.v, 1.4);
   console.log('lecture des indicateurs, surcharges et règles : ok');
 
+  // 4. données de marché : trame aller-retour et position dans la fourchette
+  const marche = { capex_mwc: { bas: 600000, central: 750000, haut: 900000, source: 'Test', date: '2026-11' }, facteur_charge: { bas: 0.17, haut: 0.22, source: 'Test' } };
+  const Rm = await Au.lireReferentiel(await Au.versClasseur(E, marche), 'trame.xlsx');
+  assert.strictEqual(Rm.marche.capex_mwc.central, 750000);
+  assert.strictEqual(Rm.marche.facteur_charge.haut, 0.22);
+  assert.strictEqual(Rm.marche.capex_mwc.source, 'Test');
+  assert.strictEqual(Object.keys(Au.REFERENTIELS.energie.marche).length, 0);   // rien n'est livré pré-rempli
+  assert.strictEqual(Au.comparer(810000, marche.capex_mwc).position, 'dans');
+  assert.ok(Math.abs(Au.comparer(810000, marche.capex_mwc).ecart - 0.08) < 1e-9);
+  assert.strictEqual(Au.comparer(0.25, marche.facteur_charge).position, 'dessus');
+  assert.strictEqual(Au.comparer(0.1, marche.facteur_charge).position, 'dessous');
+  assert.strictEqual(Au.comparer(0.1, null).position, 'nd');
+  console.log('données de marché : ok');
+
   // 4. audit d'un classeur fourni (facultatif)
   if (process.argv[2]) {
     const C3 = await Rv.lireClasseur(new Uint8Array(fs.readFileSync(process.argv[2])));
