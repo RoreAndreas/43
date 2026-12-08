@@ -447,7 +447,40 @@
     return 'BP';
   }
   // complète un constat (moteur, référentiel ou analyste) pour le registre
+  // titre court d'un point (une ligne, lisible dans une liste)
+  const TITRES = [
+    [/plages SOMME\.SI/, (c) => /décalées/.test(c) ? 'SOMME.SI : plages décalées' : /mal orienté/.test(c) ? 'SOMME.SI mal orienté' : /qu'une colonne/.test(c) ? 'SOMME.SI : une seule colonne lue' : 'SOMME.SI : plages de tailles différentes'],
+    [/#REF! dans une formule/, (c) => /SIERREUR/.test(c) ? '#REF! masqué par SIERREUR' : '#REF! dans une branche non calculée'],
+    [/garde de division/, () => 'Division par zéro : la protection teste la mauvaise ligne'],
+    [/somme de ratios/, () => 'Ratios additionnés'],
+    [/libellé recopié/, () => 'Même libellé sur des lignes différentes'],
+    [/autoréférence/, () => 'Cellule qui se lit elle-même'],
+    [/zone utilisée/, () => 'Zone utilisée bien plus large que le contenu'],
+    [/fonctions Excel 365/, () => 'Fonctions réservées à Excel 365'],
+    [/feuilles jumelles/, () => 'Feuilles en double (une par phase)'],
+    [/somme de cellules vides/, () => 'Totaux de cellules vides, non utilisés'],
+    [/recalcul/, (c) => /macros/.test(c) ? 'Macros et enregistrement sans recalcul' : 'Enregistré sans recalcul'],
+  ];
+  function titreDe(s) {
+    const c = String(s.constat || ''), r = String(s.regle || '');
+    for (const [re, f] of TITRES) if (re.test(r)) return f(c);
+    if (s.erreurXl) { const m = c.match(/#[A-Z0-9/]+[!?]?/g); return 'Cellule en erreur' + (m ? ' ' + [...new Set(m)].slice(0, 2).join(', ') : ''); }
+    if (/^Contrôle neutralisé/.test(c)) return 'Contrôle neutralisé par une saisie';
+    const lm = c.match(/^Ligne « (.{1,48}?) »/) || c.match(/^(Ligne \d+)/), lib = lm ? ' · ' + lm[1] : '';
+    if (/n'(?:a|ont) pas la même formule/.test(c)) return (/« [<>]=? » au lieu/.test(c) ? 'Comparaison qui change en cours de ligne' :
+      /références sont décalées/.test(c) ? 'Références décalées en cours de ligne' : /terme en plus|il manque/.test(c) ? 'Terme en plus ou en moins en cours de ligne' :
+      /autre nature/.test(c) ? 'Formule d\'une autre nature en cours de ligne' : /au lieu de/.test(c) ? 'Autre référence en cours de ligne' : 'Formule qui change en cours de ligne') + lib;
+    if (/saisie à la main au milieu/.test(c)) return 'Valeur saisie au milieu de formules' + lib;
+    if (/changent en cours de ligne/.test(c)) return 'Autres ruptures de formule (non détaillées)';
+    // à défaut : la première proposition du constat
+    let t = c.replace(/\s+\([^)]*\)/g, '').split(/(?<=[^0-9])\. /)[0].replace(/\.$/, '');
+    if (t.length > 80) t = t.split(/\s:\s/)[0];
+    t = t.replace(/ dans \d[\d  ]* feuilles?,? ?(surtout .*)?$/, '');
+    if (t.length > 80) t = t.slice(0, 78).replace(/\s+\S*$/, '') + '…';
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
   function qualifier(s) {
+    if (!s.titre) s.titre = titreDe(s);
     if (!s.theme) s.theme = themeDe(s);
     if (!s.prio) s.prio = PRIO_SEV[s.sev] || 'Faible';
     if (!s.type) s.type = typeFeuille(s.feuille);
