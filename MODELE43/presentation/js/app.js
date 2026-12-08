@@ -54,7 +54,7 @@
   }
   let H = charger();
   let R = Mo.calculer(H);
-  const UI = { outil: 'construire', vueC: 'projet', det: new Set(), vueR: 'depot', famille: 'secteur', etat: 'CR', filtre: { axe: '', sev: '', statut: '', q: '' }, ouverts: new Set() };
+  const UI = { outil: 'construire', vueC: 'projet', det: new Set(), vueR: 'depot', famille: 'secteur', etat: 'CR', filtre: { axe: '', sev: '', statut: '', q: '' }, ouverts: new Set(), qa: { prio: '', theme: '' } };
   let sauver = null;
   function persister() {
     clearTimeout(sauver);
@@ -576,7 +576,7 @@
       el.innerHTML = VUES_C.map(([k, l]) => '<button type="button" role="tab" data-vue="' + k + '" class="' + (UI.vueC === k ? 'is-active' : '') + (k === 'resultats' ? ' is-res' : '') + '">' + l +
         (k === 'resultats' ? '<span class="pastille' + (R.master === 0 ? '' : ' is-warn') + '"></span>' : '') + '</button>').join('');
     } else {
-      const nv = aVerifier(), nE = REV.A ? (REV.A.erreurs || []).length : 0;
+      const nv = aVerifier(), nE = REV.A ? REV.A.signaux.filter((x) => x.axe < 3 && x.statut !== 'écarté' && x.prio === 'Élevée' && x.suivi !== 'Fermé').length : 0;
       el.innerHTML = [['depot', '1 · Fichier'], ['modele', '2 · Modèle'], ['indicateurs', '3 · Données du secteur'], ['marche', '4 · Comparaison marché'], ['synthese', 'Synthèse']]
         .map(([k, l]) => '<button type="button" role="tab" data-vue="' + k + '" class="' + (UI.vueR === k ? 'is-active' : '') + (k === 'synthese' ? ' is-res' : '') + '"' + (!REV.A && k !== 'depot' ? ' disabled' : '') + '>' + l +
           (k === 'modele' && nE ? '<span class="compteur is-warn">' + nE + '</span>' : '') + (k === 'indicateurs' ? (REV.fige ? '<span class="compteur is-ok">figées</span>' : nv ? '<span class="compteur">' + nv + '</span>' : '') : '') + '</button>').join('');
@@ -1077,60 +1077,88 @@
       (N.length ? '<p class="note">Noms définis qui pointent vers #REF! : <span class="mono">' + esc(N.slice(0, 12).join(', ')) + (N.length > 12 ? '…' : '') + '</span>. Sans effet tant qu\'aucune formule ne les utilise ; à supprimer.</p>' : '') +
       '<p class="note">Excel propage les erreurs : corrigez d\'abord les cellules « à corriger en priorité », les autres disparaissent souvent avec elles. Lecture des valeurs enregistrées à la dernière sauvegarde du fichier.</p>';
   };
-  // constats similaires regroupés (« formule différente du reste de la ligne » × n)
-  const regrouper = (l) => {
-    const g = new Map();
-    for (const x of l) {
-      const k = x.sev + '|' + x.regle + '|' + x.constat.replace(/«[^»]*»/g, '«»').replace(/[\d.,]+/g, '#');
-      if (!g.has(k)) g.set(k, Object.assign({}, x, { lieux: [] }));
-      g.get(k).lieux.push(x.feuille + (x.cellules ? '!' + String(x.cellules).split(/[ ,;]/)[0] : ''));
-    }
-    return [...g.values()];
-  };
   /* ---- 2 · Modèle : le fichier Excel est-il fiable ? ---- */
+  const slug = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]+/g, '-');
+  const ouL = (s) => s.feuille + (s.cellules ? (s.feuille.includes(', ') ? ' · ' : '!') + String(s.cellules) : '');
+  const prioChip = (p) => '<span class="prio p-' + slug(p) + '">' + esc(p || '') + '</span>';
+  const pointQA = (s) => {
+    const ouvert = UI.ouverts.has('p:' + s.id);
+    return '<article class="point' + (ouvert ? ' is-ouvert' : '') + (s.suivi === 'Fermé' ? ' is-ferme' : '') + '">' +
+      '<button type="button" class="point-tete" data-pouvrir="' + s.id + '" aria-expanded="' + ouvert + '">' + prioChip(s.prio) +
+      '<span class="theme-code" title="' + esc(Rv.THEMES[s.theme] || '') + '">' + esc(s.theme) + '</span>' +
+      '<span class="point-txt">' + esc(s.constat) + '<small>' + esc(ouL(s).slice(0, 110)) + (ouL(s).length > 110 ? '…' : '') + '</small></span>' +
+      '<span class="point-suivi s-' + slug(s.suivi) + '">' + esc(s.suivi || 'Ouvert') + '</span></button>' +
+      (ouvert ? '<div class="point-corps">' +
+        (s.formule ? '<div><span class="field-label">Formule concernée</span><pre>' + esc(String(s.formule).replace(/_xlfn\.(_xlws\.)?|_xlpm\./g, '')) + '</pre></div>' : '') +
+        (s.impact ? '<div><span class="field-label">Pourquoi c\'est important</span><p>' + esc(s.impact) + '</p></div>' : '') +
+        '<div><span class="field-label">Recommandation</span><p>' + esc(s.reco || '') + '</p></div>' +
+        (s.preuve ? '<div><span class="field-label">Détail</span><pre>' + esc(s.preuve) + '</pre></div>' : '') +
+        '<div class="point-suivi-bloc"><label class="field"><span class="field-label">Statut</span><span class="saisie"><select data-suivi="' + s.id + '">' +
+        Rv.SUIVIS.map((x) => '<option' + ((s.suivi || 'Ouvert') === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></span></label>' +
+        '<label class="field"><span class="field-label">Réponse du modélisateur</span><textarea class="zone" rows="2" data-reponse="' + s.id + '" placeholder="Réponse reçue, correction apportée…">' + esc(s.reponse || '') + '</textarea></label></div>' +
+        '<p class="note">' + esc(Rv.THEMES[s.theme] || '') + ' · feuille de type ' + esc(s.type || '') + ' · ' + esc(s.regle || '') + ' · ' + s.id +
+        ' · <button type="button" class="lien" data-statut="' + s.id + '">Écarter (faux positif)</button></p></div>' : '') + '</article>';
+  };
+  const PRIOS = ['Élevée', 'Moyenne', 'Faible'];
+  // tableau de bord : priorités × statuts, puis filtres par thème
+  const tableauQA = (L) => {
+    const F = UI.qa;
+    const n = (p, st) => L.filter((s) => (!p || s.prio === p) && (!st || (st === 'traité' ? s.suivi === 'Fermé' : s.suivi !== 'Fermé'))).length;
+    const themes = Object.keys(Rv.THEMES).filter((t) => L.some((s) => s.theme === t));
+    return '<div class="qa-tableau">' + PRIOS.map((p) => '<button type="button" class="qa-case p-' + slug(p) + (F.prio === p ? ' is-active' : '') + '" data-qaprio="' + p + '"><span class="qa-n">' + n(p) + '</span><span class="qa-l">priorité ' + p.toLowerCase() + '</span>' +
+      '<span class="qa-s">' + n(p, 'ouvert') + ' à traiter · ' + n(p, 'traité') + ' fermé(s)</span></button>').join('') + '</div>' +
+      '<div class="chips qa-themes"><button type="button" class="chip' + (!F.theme ? ' is-accent' : '') + '" data-qatheme="">Tous les thèmes</button>' +
+      themes.map((t) => '<button type="button" class="chip' + (F.theme === t ? ' is-accent' : '') + '" data-qatheme="' + t + '" title="' + esc(Rv.THEMES[t]) + '">' + t + ' · ' + esc(Rv.THEMES[t].replace(/ \(.*\)$/, '')) + ' · ' + L.filter((s) => s.theme === t).length + '</button>').join('') + '</div>';
+  };
+  const listeQA = (L) => {
+    const F = UI.qa, tout = UI.det.has('qa-tout');
+    let l = L.filter((s) => (!F.prio || s.prio === F.prio) && (!F.theme || s.theme === F.theme));
+    const cache = !F.prio && !tout ? l.filter((s) => s.prio === 'Faible').length : 0;
+    if (cache) l = l.filter((s) => s.prio !== 'Faible');
+    return (l.length ? '<div class="points">' + l.map(pointQA).join('') + '</div>' : '<p class="note">Aucun point pour ces filtres.</p>') +
+      (cache ? '<button type="button" class="lien voir-tout" data-action="qaTout">Voir aussi les ' + cache + ' points de priorité faible</button>'
+        : !F.prio && tout ? '<button type="button" class="lien voir-tout" data-action="qaTout">Masquer les points de priorité faible</button>' : '');
+  };
   VR.modele = () => {
     const S = Rv.synthese(REV.A), G = grilleCourante();
     const qs = G.familles.filter((F) => F.id !== 'secteur').flatMap((F) => F.items.map((x) => Object.assign({}, x, { theme: F.nom + ' · ' + x.theme })));
-    const ko = qs.filter((x) => x.etat === 'Non conforme').length, av = qs.filter((x) => x.etat === 'À vérifier' || x.etat === 'À justifier').length;
-    const estErr = (x) => x.regle === 'FAST 3.03-11' && /#REF!|en erreur/.test(x.constat);
-    const prio = regrouper(S.actifs.filter((x) => x.axe < 3 && (x.sev === 'Critique' || x.sev === 'Majeur') && !estErr(x))).slice(0, 8);
+    const ko = qs.filter((x) => x.etat === 'Non conforme').length;
+    const L = S.actifs.filter((x) => x.axe < 3);
+    const nEl = L.filter((x) => x.prio === 'Élevée').length, nOuv = L.filter((x) => x.suivi !== 'Fermé').length;
     const nErr = (REV.A.erreurs || []).length + (REV.A.nomsCasses || []).length;
     const V = S.modele;
     return '<div class="verdict-ligne is-' + V.ton + '"><div><span class="verdict-q">Le fichier Excel est-il fiable ?</span><span class="titre">' + esc(V.verdict) + '</span></div>' +
-      '<div class="chiffres"><span><b>' + nErr + '</b> erreur(s) Excel</span><span><b>' + ko + '</b> question(s) non conforme(s)</span><span><b>' + av + '</b> à vérifier</span></div></div>' +
-      carte('Erreurs Excel dans le fichier', sectionErreurs(), { id: 'sec-erreurs' }) +
-      carte('Corrections à demander au modélisateur', prio.length ? '<ol class="liste-sev">' + prio.map(ligneG).join('') + '</ol>' : '<p class="note">Aucune correction critique ou majeure.</p>') +
+      '<div class="chiffres"><span><b>' + nEl + '</b> point(s) de priorité élevée</span><span><b>' + nOuv + '</b> point(s) à traiter</span><span><b>' + ko + '</b> question(s) non conforme(s)</span></div></div>' +
+      carte('Points de revue · ' + L.length, '<p class="note">Un point par constat : ce qui ne va pas, où, pourquoi c\'est important et quoi faire. Cliquez un point pour voir la formule en cause, puis notez la réponse du modélisateur et le statut. Le tout s\'exporte en registre Excel (onglet Q&A).</p>' +
+        tableauQA(L) + listeQA(L)) +
+      (nErr ? plus('err-detail', 'Détail des cellules en erreur (' + nErr + ')', sectionErreurs(), 'cellule par cellule, avec les formules qui en dépendent') : '') +
       carte('Questions sur le modèle · ' + ko + ' non conforme(s)', '<p class="note">Construction du fichier (FAST) et justesse des états (SYSCOHADA), déduites du fichier. Cliquez une question pour voir les preuves ou changer la réponse.</p>' + listeQuestions(qs, true, 'modele')) +
-      plus('r-registre', 'Tous les constats techniques (' + S.actifs.filter((x) => x.axe < 3).length + ')', UI.det.has('r-registre') ? VR.registre() : '<div data-lazy></div>', 'filtrer, écarter un faux positif, annoter, ajouter');
+      plus('r-registre', 'Vue technique de tous les constats (' + L.length + ')', UI.det.has('r-registre') ? VR.registre() : '<div data-lazy></div>', 'filtrer par axe et sévérité, annoter, ajouter un constat');
   };
-  const ligneC = (x) => '<li><span class="sev ' + x.sev + '">' + x.sev + '</span><span>' + esc(x.constat) + '<small>' + esc(x.feuille) + (x.cellules ? ' · ' + esc(String(x.cellules).slice(0, 60)) : '') + (x.reco ? ' — ' + esc(x.reco) : '') + '</small></span></li>';
-  const ligneG = (x) => (x.lieux.length < 2 ? ligneC(x) : '<li><span class="sev ' + x.sev + '">' + x.sev + '</span><span>' + esc(x.constat.replace(/«[^»]*»/g, '« … »')) + ' <b>× ' + x.lieux.length + '</b><small>' +
-    esc(x.lieux.slice(0, 6).join(' · ')) + (x.lieux.length > 6 ? ' …' : '') + (x.reco ? ' — ' + esc(x.reco) : '') + '</small></span></li>');
+  const ligneC = (x) => '<li>' + prioChip(x.prio) + '<span>' + esc(x.constat) + '<small>' + esc(ouL(x).slice(0, 90)) + '</small></span></li>';
 
   /* ---- Synthèse : deux réponses, l'essentiel, les exports ---- */
   VR.synthese = () => {
     const S = Rv.synthese(REV.A), X = REV.audit, ref = X.ref;
-    const E = (REV.A.erreurs || []).filter((e) => e.dep && !e.propagee);
-    const estErr = (x) => x.regle === 'FAST 3.03-11' && /#REF!|en erreur/.test(x.constat);
-    const meca = regrouper(S.actifs.filter((x) => x.axe < 3 && x.sev === 'Critique' && !estErr(x))).slice(0, 4);
+    const meca = S.actifs.filter((x) => x.axe < 3 && x.prio === 'Élevée' && x.suivi !== 'Fermé');
     const L = REV.fige ? comparaison() : [];
     const hors = L.filter((x) => x.position === 'dessus' || x.position === 'dessous');
     const alertes = X.regles.filter((r) => r.etat === true && (r.severite === 'Critique' || r.severite === 'Majeur')).slice(0, 5);
-    const nb = S.modele.nb;
+    const nbP = (p) => S.actifs.filter((x) => x.axe < 3 && x.prio === p).length;
     const carteV = (vue, q, V, l) => '<button type="button" class="verdict is-' + V.ton + ' cliquable" data-vue-aller="' + vue + '"><span class="verdict-q">' + q + '</span><span class="titre">' + esc(V.verdict) + '</span>' +
       '<span class="note">' + l + '</span><span class="verdict-lien">Voir le détail →</span></button>';
     const secteurTxt = !X.kpis.length ? 'Pas de données sectorielles pour ce référentiel.' : !REV.fige ? 'Données du secteur pas encore figées : la comparaison au marché reste à faire.'
       : hors.length + ' donnée(s) hors de la fourchette du marché, ' + L.filter((x) => x.position === 'nd').length + ' sans donnée de marché, ' + X.regles.filter((r) => r.etat === true).length + ' alerte(s) de cohérence.';
     return '<div class="rapport-tete"><div><span class="eyebrow">Synthèse de la revue</span><h2>' + esc(REV.fichier) + '</h2><span class="note">' + esc(NOMS_COURTS[REV.refId] || ref.nom) + ' · ' + esc(REV.finalite) + '</span></div>' +
       '<div class="boutons"><button type="button" class="bouton is-plein" data-action="exportRegistre">Télécharger le rapport Excel</button><button type="button" class="bouton" data-action="exportMd">Résumé texte (.md)</button></div></div>' +
-      '<div class="grid-2">' + carteV('modele', 'Le fichier Excel est-il fiable ?', S.modele, (nb.Critique ? nb.Critique + ' point(s) bloquant(s), ' : 'Aucun point bloquant, ') + nb.Majeur + ' point(s) important(s).') +
+      '<div class="grid-2">' + carteV('modele', 'Le fichier Excel est-il fiable ?', S.modele, nbP('Élevée') + ' point(s) de priorité élevée, ' + nbP('Moyenne') + ' de priorité moyenne.') +
       carteV(REV.fige ? 'marche' : 'indicateurs', 'Le projet tient-il la route ?', S.projet, secteurTxt) + '</div>' +
       '<div class="grid-2 a-retenir">' +
-      carte('À corriger dans le fichier', (E.length || meca.length ? '<ol class="liste-sev">' + E.slice(0, 4).map((e) => '<li><span class="sev Critique">' + esc(e.type) + '</span><span>' + esc(e.feuille + '!' + e.adr) + ' en erreur<small>utilisée par ' + esc(e.deps.join(', ')) + '</small></span></li>').join('') +
-        meca.map(ligneG).join('') + '</ol>' : '<p class="note">Aucun point bloquant.</p>')) +
+      carte('À corriger dans le fichier', (meca.length ? '<ol class="liste-sev">' + meca.slice(0, 6).map(ligneC).join('') + '</ol>' +
+        (meca.length > 6 ? '<button type="button" class="lien voir-tout" data-vue-aller="modele">Voir les ' + (meca.length - 6) + ' autres points de priorité élevée</button>' : '') : '<p class="note">Aucun point de priorité élevée à traiter.</p>')) +
       carte('À justifier sur le projet', (hors.length || alertes.length ? '<ol class="liste-sev">' + hors.slice(0, 5).map((x) => '<li><span class="chip is-amber">' + POS[x.position][0] + '</span><span>' + esc(x.libelle) + ' : ' + esc(Au.formater(x.v, x.unite)) +
         '<small>marché ' + esc((x.marche.bas != null ? Au.formater(x.marche.bas, x.unite) : '…') + ' – ' + (x.marche.haut != null ? Au.formater(x.marche.haut, x.unite) : '…')) + (x.marche.source ? ' · ' + esc(x.marche.source) : '') + '</small></span></li>').join('') +
-        alertes.map((r) => '<li><span class="sev ' + r.severite + '">' + r.severite + '</span><span>' + esc(r.texte) + '</span></li>').join('') + '</ol>' : '<p class="note">' + (REV.fige ? 'Rien à signaler sur les données comparées.' : 'Figez les données du secteur pour les comparer au marché.') + '</p>')) + '</div>';
+        alertes.map((r) => '<li>' + prioChip(({ Critique: 'Élevée', Majeur: 'Moyenne' })[r.severite] || 'Faible') + '<span>' + esc(r.texte) + '</span></li>').join('') + '</ol>' : '<p class="note">' + (REV.fige ? 'Rien à signaler sur les données comparées.' : 'Figez les données du secteur pour les comparer au marché.') + '</p>')) + '</div>';
   };
   VR.risques = () => {
     const X = REV.audit, ref = X.ref;
@@ -1183,7 +1211,8 @@
       return '<article class="constat' + (s.statut === 'écarté' ? ' is-ecarte' : '') + '"><div class="constat-tete" data-ouvrir="' + s.id + '"><span class="constat-id">' + s.id + '</span><span class="sev ' + s.sev + '">' + s.sev + '</span>' +
         '<span class="constat-txt">' + esc(s.constat) + '<small>' + esc(s.feuille) + (s.cellules ? ' · ' + esc(s.cellules) : '') + '</small></span><span class="constat-axe">Axe ' + (s.axe + 1) + '<br>' + esc(s.regle) + '</span></div>' +
         (ouvert ? '<div class="constat-corps"><dl><dt>Feuille</dt><dd>' + esc(s.feuille) + '</dd>' + (s.cellules ? '<dt>Cellule(s)</dt><dd class="mono">' + esc(s.cellules) + '</dd>' : '') +
-          '<dt>Règle</dt><dd>' + esc(s.regle) + '</dd><dt>Recommandation</dt><dd>' + esc(s.reco) + '</dd>' + (s.preuve ? '<dt>Preuve</dt><dd><pre>' + esc(s.preuve) + '</pre></dd>' : '') +
+          '<dt>Règle</dt><dd>' + esc(s.regle) + '</dd>' + (s.impact ? '<dt>Pourquoi</dt><dd>' + esc(s.impact) + '</dd>' : '') + '<dt>Recommandation</dt><dd>' + esc(s.reco) + '</dd>' +
+          (s.formule ? '<dt>Formule</dt><dd><pre>' + esc(s.formule) + '</pre></dd>' : '') + (s.preuve ? '<dt>Détail</dt><dd><pre>' + esc(s.preuve) + '</pre></dd>' : '') +
           '<dt>Note analyste</dt><dd><textarea class="zone" data-note="' + s.id + '" rows="2" placeholder="Qualification, chiffrage, réponse du modélisateur…">' + esc(s.note) + '</textarea></dd>' +
           '<dt>Sévérité</dt><dd><span class="saisie" style="max-width:180px"><select data-sev="' + s.id + '">' + Rv.SEVERITES.map((x) => '<option' + (x === s.sev ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></span></dd></dl>' +
           '<div class="boutons"><button type="button" class="bouton is-petit" data-statut="' + s.id + '">' + (s.statut === 'écarté' ? 'Rétablir' : 'Écarter (faux positif)') + '</button></div></div>' : '') + '</article>';
@@ -1216,7 +1245,7 @@
       const C = await Rv.lireClasseur(new Uint8Array(await f.arrayBuffer()));
       REV.C = C; REV.fichier = f.name; REV.sur = {}; REV.ev = { kpis: {}, risques: {}, sens: {}, questions: {} };
       relancer();
-      REV.fige = null; UI.vueR = 'modele'; UI.ouverts.clear();
+      REV.fige = null; UI.vueR = 'modele'; UI.ouverts.clear(); UI.qa = { prio: '', theme: '' };
       rendre();
     } catch (err) {
       const b = $('#enCours'); if (b) b.remove();
@@ -1235,7 +1264,7 @@
     REV.audit = Au.auditer(REV.C, refCourant(), REV.sur);
     for (const k of REV.audit.kpis) if (REV.ev.kpis[k.id] && REV.ev.kpis[k.id].valide) k.valide = true;
     REV.A.signaux = REV.A.signaux.filter((x) => !x.id.startsWith('S-')).concat(REV.audit.signaux.map((x) => Object.assign({ statut: 'actif', note: '' }, x,
-      avant[x.id] ? { statut: avant[x.id].statut, note: avant[x.id].note, sev: avant[x.id].sevManuelle ? avant[x.id].sev : x.sev, sevManuelle: avant[x.id].sevManuelle } : {})));
+      avant[x.id] ? { statut: avant[x.id].statut, note: avant[x.id].note, suivi: avant[x.id].suivi, reponse: avant[x.id].reponse, sev: avant[x.id].sevManuelle ? avant[x.id].sev : x.sev, sevManuelle: avant[x.id].sevManuelle, prio: avant[x.id].sevManuelle ? avant[x.id].prio : undefined } : {})).map(Rv.qualifier));
   }
   function rafraichirAudit() { auditer(); sousVues(); rendreRevoir(); }
   async function importerReferentiel(f) {
@@ -1283,7 +1312,8 @@
     else if (t.dataset.gq !== undefined) { const e = (REV.ev.questions[t.dataset.gq] = REV.ev.questions[t.dataset.gq] || {}); if (t.value === 'Auto') delete e.etat; else e.etat = t.value; rendreRevoir(); }
     else if (t.dataset.qetat !== undefined) { (REV.ev.questions[t.dataset.qetat] = REV.ev.questions[t.dataset.qetat] || {}).etat = t.value; t.className = tonQ(t.value); }
     else if (t.dataset.filtre && t.dataset.filtre !== 'q') { UI.filtre[t.dataset.filtre] = t.value; rendreRevoir(); }
-    else if (t.dataset.sev) { const s = REV.A.signaux.find((x) => x.id === t.dataset.sev); s.sev = t.value; s.sevManuelle = true; sousVues(); rendreRevoir(); }
+    else if (t.dataset.sev) { const s = REV.A.signaux.find((x) => x.id === t.dataset.sev); s.sev = t.value; s.sevManuelle = true; s.prio = ({ Critique: 'Élevée', Majeur: 'Moyenne' })[t.value] || 'Faible'; sousVues(); rendreRevoir(); }
+    else if (t.dataset.suivi) { const s = REV.A.signaux.find((x) => x.id === t.dataset.suivi); s.suivi = t.value; if (t.value === 'Fermé' && !s.dateReponse) s.dateReponse = new Date().toLocaleDateString('fr-FR'); sousVues(); rendreRevoir(); }
   });
   revEl.addEventListener('input', (e) => {
     const t = e.target;
@@ -1293,6 +1323,7 @@
       rendreRevoir();
       const n = revEl.querySelector('[data-filtre="q"]'); n.focus(); n.setSelectionRange(pos, pos);
     } else if (t.dataset.note) { REV.A.signaux.find((x) => x.id === t.dataset.note).note = t.value; }
+    else if (t.dataset.reponse) { const s = REV.A.signaux.find((x) => x.id === t.dataset.reponse); s.reponse = t.value; if (!s.dateReponse && t.value.trim()) s.dateReponse = new Date().toLocaleDateString('fr-FR'); }
     else if (t.dataset.knote !== undefined) (REV.ev.kpis[t.dataset.knote] = REV.ev.kpis[t.dataset.knote] || {}).note = t.value;
     else if (t.dataset.rnote !== undefined) (REV.ev.risques[t.dataset.rnote] = REV.ev.risques[t.dataset.rnote] || {}).note = t.value;
     else if (t.dataset.sres !== undefined) (REV.ev.sens[t.dataset.sres] = REV.ev.sens[t.dataset.sres] || {}).resultat = t.value;
@@ -1300,8 +1331,11 @@
     else if (t.dataset.qnote !== undefined) (REV.ev.questions[t.dataset.qnote] = REV.ev.questions[t.dataset.qnote] || {}).note = t.value;
   });
   revEl.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-ouvrir],[data-statut],[data-action],[data-vue-aller],[data-kouvrir],[data-kreset],[data-ref],[data-finalite],[data-valide-btn],[data-section],[data-mouvrir],[data-gouvrir],[data-saut]');
+    const t = e.target.closest('[data-ouvrir],[data-statut],[data-action],[data-vue-aller],[data-kouvrir],[data-kreset],[data-ref],[data-finalite],[data-valide-btn],[data-section],[data-mouvrir],[data-gouvrir],[data-saut],[data-pouvrir],[data-qaprio],[data-qatheme]');
     if (!t) return;
+    if (t.dataset.pouvrir) { const id = 'p:' + t.dataset.pouvrir; UI.ouverts.has(id) ? UI.ouverts.delete(id) : UI.ouverts.add(id); rendreRevoir(); return; }
+    if (t.dataset.qaprio !== undefined) { UI.qa.prio = UI.qa.prio === t.dataset.qaprio ? '' : t.dataset.qaprio; rendreRevoir(); return; }
+    if (t.dataset.qatheme !== undefined) { UI.qa.theme = t.dataset.qatheme; rendreRevoir(); return; }
     if (t.dataset.saut) { const c = revEl.querySelector('#' + t.dataset.saut); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (t.dataset.ref) { if (t.dataset.ref !== REV.refId) changerRef(t.dataset.ref); return; }
     if (t.dataset.finalite) { if (t.dataset.finalite !== REV.finalite) changerFinalite(t.dataset.finalite); return; }
@@ -1333,6 +1367,7 @@
       UI.vueR = 'marche'; rendre(); window.scrollTo({ top: 0 }); return;
     }
     if (a === 'defiger') { REV.fige = null; sousVues(); rendreRevoir(); return; }
+    if (a === 'qaTout') { UI.det.has('qa-tout') ? UI.det.delete('qa-tout') : UI.det.add('qa-tout'); rendreRevoir(); return; }
     if (a === 'toutQ') { const k = 'tout-' + t.dataset.cle; UI.det.has(k) ? UI.det.delete(k) : UI.det.add(k); rendreRevoir(); return; }
     if (a === 'mEnregistrer' || a === 'mEffacer') {
       const id = t.dataset.id, k = REV.fige.kpis.find((x) => x.id === id), loc = (MARCHE_LOC[REV.refId] = MARCHE_LOC[REV.refId] || {});
@@ -1357,6 +1392,7 @@
       const n = REV.A.signaux.filter((s) => s.id.startsWith('A-')).length + 1;
       REV.A.signaux.push({ id: 'A-' + String(n).padStart(2, '0'), axe: +$('#ajAxe').value, sev: $('#ajSev').value, feuille: $('#ajFeuille').value, cellules: $('#ajCell').value.trim(),
         constat, reco: $('#ajReco').value.trim(), regle: $('#ajRegle').value.trim() || 'Analyste', statut: 'actif', note: '' });
+      Rv.qualifier(REV.A.signaux[REV.A.signaux.length - 1]);
       REV.ajout = false; sousVues(); rendreRevoir(); toast('Constat ajouté.');
     } else if (a === 'exportRegistre') exporterRegistre();
     else if (a === 'exportMd') {

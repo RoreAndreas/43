@@ -206,6 +206,45 @@
   .sev.Critique { background: var(--warn); color: #fff; } .sev.Majeur { background: var(--warn-tint); color: var(--warn); border: 1px solid var(--warn-soft); }
   .sev.Mineur { background: var(--amber-tint); color: var(--amber); border: 1px solid var(--amber-soft); } .sev.Observation { background: var(--tile); color: var(--muted); border: 1px solid var(--line); }
   .registre { display: grid; gap: 8px; }
+  /* points de revue (registre questions-réponses) */
+  .prio { display: inline-block; padding: 3px 8px; border-radius: 999px; font: 500 10px/1 var(--mono); letter-spacing: 0.03em; white-space: nowrap; text-align: center; }
+  .prio.p-elevee { background: var(--warn); color: #fff; }
+  .prio.p-moyenne { background: var(--amber-tint); color: var(--amber); border: 1px solid var(--amber-soft); }
+  .prio.p-faible { background: var(--tile); color: var(--muted); border: 1px solid var(--line); }
+  .theme-code { font: 500 10.5px/1 var(--mono); color: var(--accent); letter-spacing: .04em; }
+  .qa-tableau { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .qa-case { display: grid; gap: 4px; text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; font: inherit; color: inherit; transition: border-color 160ms ease, background-color 160ms ease; }
+  .qa-case:hover { border-color: var(--accent-chip); }
+  .qa-case.is-active { border-color: var(--accent); background: var(--accent-tint); }
+  .qa-case .qa-n { font: 300 26px/1 var(--sans); color: var(--ink); }
+  .qa-case.p-elevee .qa-n { color: var(--warn); }
+  .qa-case.p-moyenne .qa-n { color: var(--amber); }
+  .qa-case .qa-l { font: 400 10.5px/1 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .qa-case .qa-s { font: 400 11px/1.4 var(--sans); color: var(--muted); }
+  .qa-themes button.chip { cursor: pointer; }
+  .points { display: grid; gap: 8px; }
+  .point { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
+  .point.is-ferme { opacity: .55; }
+  .point-tete { display: grid; grid-template-columns: 78px 34px minmax(0, 1fr) auto; gap: 12px; align-items: start; width: 100%; padding: 12px 16px; border: 0; background: none;
+    text-align: left; font: inherit; color: inherit; cursor: pointer; }
+  .point-tete:hover { background: var(--tile); }
+  .point-tete .prio, .point-tete .theme-code { margin-top: 2px; }
+  .point-txt { font: 400 13px/1.5 var(--sans); color: var(--ink-2); min-width: 0; text-wrap: pretty; }
+  .point-txt small { display: block; font: 400 10.5px/1.4 var(--mono); color: var(--muted); margin-top: 4px; word-break: break-word; }
+  .point-suivi { font: 400 10.5px/1 var(--mono); color: var(--muted); white-space: nowrap; margin-top: 3px; }
+  .point-suivi.s-ferme { color: var(--green); } .point-suivi.s-en-attente, .point-suivi.s-partiellement-traite { color: var(--amber); }
+  .point-corps { display: grid; gap: 14px; padding: 14px 16px 16px 140px; border-top: 1px solid #f0f0f2; }
+  .point-corps p { margin: 4px 0 0; font: 400 12.5px/1.55 var(--sans); color: var(--ink-3); text-wrap: pretty; }
+  .point-corps pre { margin: 4px 0 0; padding: 10px 12px; background: var(--tile); border: 1px solid var(--line); border-radius: 6px; font: 400 11px/1.55 var(--mono);
+    white-space: pre-wrap; word-break: break-all; color: var(--ink-3); max-height: 220px; overflow: auto; }
+  .point-suivi-bloc { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; align-items: start; }
+  @media (max-width: 760px) {
+    .qa-tableau { grid-template-columns: 1fr; }
+    .point-tete { grid-template-columns: 70px 30px minmax(0, 1fr); }
+    .point-tete .point-suivi { grid-column: 3; }
+    .point-corps { padding-left: 16px; }
+    .point-suivi-bloc { grid-template-columns: 1fr; }
+  }
   .constat { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
   .constat.is-ecarte { opacity: .5; }
   .constat-tete { display: grid; grid-template-columns: 52px 92px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 16px; cursor: pointer; }
@@ -531,7 +570,7 @@
     <h3>02 · Revoir un modèle (Mode B)</h3>
     <ol>
       <li><b>Fichier</b> : choisissez le secteur, indiquez pour qui est le modèle, déposez le fichier .xlsx ou .xlsm. Il est lu sur votre poste et n'est jamais modifié.</li>
-      <li><b>Modèle</b> : le fichier Excel est-il fiable ? Les erreurs Excel (#REF!, #VALUE!…) avec leur impact, les corrections à demander, et les questions FAST et SYSCOHADA. Seuls les points à traiter sont affichés.</li>
+      <li><b>Modèle</b> : le fichier Excel est-il fiable ? Les points de revue, un par constat, classés par priorité (élevée, moyenne, faible) et par thème (ERR erreurs, COH cohérence des formules, BP bonnes pratiques, OPT volumétrie, SRC sources, CPT SYSCOHADA, FIS fiscalité, ECO économie). Chaque point dit ce qui ne va pas, où, pourquoi c'est important et quoi faire, avec la formule en cause. Notez la réponse du modélisateur et le statut (ouvert, en attente, partiellement traité, fermé) : le rapport Excel reprend le tout dans un onglet Q&A à renvoyer au modélisateur.</li>
       <li><b>Données du secteur</b> : les chiffres clés lus dans le fichier (puissance, production, tarif, CAPEX, dette, DSCR, TRI…). Pour chacun, « Juste » ou « Corriger », puis <b>figez</b> les données.</li>
       <li><b>Comparaison marché</b> : les données figées face aux fourchettes de marché de votre référentiel (bas, central, haut, source). Saisissez-les ligne par ligne ou importez-les ; on y trouve aussi les alertes de cohérence, les questions à poser au porteur du projet, les risques et les tests de sensibilité.</li>
       <li><b>Synthèse</b> : deux réponses (le fichier est-il fiable ? le projet tient-il la route ?), l'essentiel à corriger et à justifier, et les exports Excel et texte.</li>
