@@ -1,56 +1,56 @@
 {
-    "last_update": "2026-12-12 01:06:58",
+    "last_update": "2026-12-15 04:25:12",
     "count": 48,
     "data": [
         {
             "symbole": "ABJC",
-            "prix": "2 575",
-            "variation": "7,29%"
+            "prix": "2 690",
+            "variation": "4,85%"
         },
         {
             "symbole": "BBGC",
-            "prix": "7 900",
-            "variation": "2,11%"
+            "prix": "8 200",
+            "variation": "1,38%"
         },
         {
             "symbole": "BICB",
             "prix": "7 350",
-            "variation": "2,08%"
+            "variation": "-0,41%"
         },
         {
             "symbole": "BICC",
-            "prix": "29 995",
-            "variation": "3,79%"
+            "prix": "28 150",
+            "variation": "-6,15%"
         },
         {
             "symbole": "BNBC",
-            "prix": "1 860",
-            "variation": "1,08%"
+            "prix": "1 780",
+            "variation": "-5,32%"
         },
         {
             "symbole": "BOAB",
-            "prix": "8 400",
-            "variation": "0,60%"
+            "prix": "8 450",
+            "variation": "0,59%"
         },
         {
             "symbole": "BOABF",
             "prix": "7 700",
-            "variation": "-1,27%"
+            "variation": "-2,31%"
         },
         {
             "symbole": "BOAC",
-            "prix": "11 590",
-            "variation": "0,73%"
+            "prix": "11 695",
+            "variation": "0,17%"
         },
         {
             "symbole": "BOAM",
-            "prix": "5 600",
-            "variation": "0,00%"
+            "prix": "5 465",
+            "variation": "-2,41%"
         },
         {
             "symbole": "BOAN",
-            "prix": "4 480",
-            "variation": "0,00%"
+            "prix": "4 495",
+            "variation": "0,33%"
         },
         {
             "symbole": "BOAS",
@@ -59,43 +59,43 @@
         },
         {
             "symbole": "CABC",
-            "prix": "2 525",
-            "variation": "-0,99%"
+            "prix": "2 500",
+            "variation": "0,00%"
         },
         {
             "symbole": "CBIBF",
-            "prix": "28 505",
-            "variation": "1,74%"
+            "prix": "29 000",
+            "variation": "0,00%"
         },
         {
             "symbole": "CFAC",
             "prix": "1 250",
-            "variation": "0,00%"
+            "variation": "-0,40%"
         },
         {
             "symbole": "CIEC",
             "prix": "4 500",
-            "variation": "-2,07%"
+            "variation": "0,00%"
         },
         {
             "symbole": "ECOC",
-            "prix": "13 820",
-            "variation": "1,30%"
+            "prix": "14 000",
+            "variation": "-0,36%"
         },
         {
             "symbole": "ETIT",
-            "prix": "50",
-            "variation": "-1,96%"
+            "prix": "49",
+            "variation": "-2,00%"
         },
         {
             "symbole": "FTSC",
-            "prix": "1 580",
-            "variation": "-0,63%"
+            "prix": "1 505",
+            "variation": "-4,75%"
         },
         {
             "symbole": "LNBB",
-            "prix": "3 760",
-            "variation": "-1,20%"
+            "prix": "3 715",
+            "variation": "-0,40%"
         },
         {
             "symbole": "NEIC",
@@ -104,58 +104,58 @@
         },
         {
             "symbole": "NSBC",
-            "prix": "16 700",
-            "variation": "-0,60%"
+            "prix": "16 950",
+            "variation": "0,15%"
         },
         {
             "symbole": "NTLC",
-            "prix": "12 150",
-            "variation": "-1,19%"
+            "prix": "12 005",
+            "variation": "0,37%"
         },
         {
             "symbole": "ONTBF",
-            "prix": "2 870",
-            "variation": "0,70%"
+            "prix": "2 800",
+            "variation": "-3,28%"
         },
         {
             "symbole": "ORAC",
-            "prix": "19 250",
-            "variation": "-2,56%"
+            "prix": "19 995",
+            "variation": "3,65%"
         },
         {
             "symbole": "ORGT",
-            "prix": "2 780",
-            "variation": "-0,72%"
+            "prix": "2 755",
+            "variation": "-0,18%"
         },
         {
             "symbole": "PALC",
-            "prix": "7 500",
-            "variation": "3,83%"
+            "prix": "7 580",
+            "variation": "-0,20%"
         },
         {
             "symbole": "PRSC",
             "prix": "3 650",
-            "variation": "-0,55%"
+            "variation": "0,55%"
         },
         {
             "symbole": "SAFC",
-            "prix": "3 105",
-            "variation": "-2,97%"
+            "prix": "3 000",
+            "variation": "-2,90%"
         },
         {
             "symbole": "SCRC",
-            "prix": "1 360",
-            "variation": "0,00%"
+            "prix": "1 340",
+            "variation": "-2,21%"
         },
         {
             "symbole": "SDCC",
-            "prix": "10 360",
-            "variation": "-7,46%"
+            "prix": "10 500",
+            "variation": "1,35%"
         },
         {
             "symbole": "SDSC",
-            "prix": "2 425",
-            "variation": "-0,21%"
+            "prix": "2 400",
+            "variation": "-1,03%"
         },
         {
             "symbole": "SEMC",
@@ -165,17 +165,17 @@
         {
             "symbole": "SGBC",
             "prix": "37 370",
-            "variation": "0,00%"
+            "variation": "-0,59%"
         },
         {
             "symbole": "SHEC",
-            "prix": "1 985",
-            "variation": "-0,25%"
+            "prix": "1 840",
+            "variation": "-6,80%"
         },
         {
             "symbole": "SIBC",
-            "prix": "7 595",
-            "variation": "0,00%"
+            "prix": "7 580",
+            "variation": "-0,20%"
         },
         {
             "symbole": "SICC",
@@ -189,48 +189,48 @@
         },
         {
             "symbole": "SLBC",
-            "prix": "40 000",
-            "variation": "3,63%"
+            "prix": "39 445",
+            "variation": "-1,39%"
         },
         {
             "symbole": "SMBC",
-            "prix": "17 800",
-            "variation": "-1,40%"
+            "prix": "18 000",
+            "variation": "0,57%"
         },
         {
             "symbole": "SNTS",
-            "prix": "3 935",
-            "variation": "-0,13%"
+            "prix": "3 950",
+            "variation": "0,64%"
         },
         {
             "symbole": "SOGC",
-            "prix": "7 795",
-            "variation": "-0,06%"
+            "prix": "7 780",
+            "variation": "-0,19%"
         },
         {
             "symbole": "SPHC",
-            "prix": "7 500",
-            "variation": "-1,33%"
+            "prix": "7 700",
+            "variation": "2,03%"
         },
         {
             "symbole": "STAC",
-            "prix": "2 190",
-            "variation": "1,86%"
+            "prix": "2 180",
+            "variation": "-0,46%"
         },
         {
             "symbole": "STBC",
-            "prix": "20 105",
-            "variation": "1,52%"
+            "prix": "20 080",
+            "variation": "-1,52%"
         },
         {
             "symbole": "TTLC",
-            "prix": "2 850",
-            "variation": "0,88%"
+            "prix": "2 800",
+            "variation": "-2,61%"
         },
         {
             "symbole": "TTLS",
             "prix": "3 500",
-            "variation": "0,00%"
+            "variation": "-0,14%"
         },
         {
             "symbole": "UNLC",
@@ -239,8 +239,8 @@
         },
         {
             "symbole": "UNXC",
-            "prix": "1 805",
-            "variation": "0,00%"
+            "prix": "1 800",
+            "variation": "-0,28%"
         }
     ]
 }
