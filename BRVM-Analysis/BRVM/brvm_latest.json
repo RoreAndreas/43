@@ -1,5 +1,5 @@
 {
-    "last_update": "2026-12-18 14:39:08",
+    "last_update": "2026-12-18 19:15:44",
     "count": 48,
     "data": [
         {
@@ -19,8 +19,8 @@
         },
         {
             "symbole": "BICC",
-            "prix": "26 505",
-            "variation": "0,02%"
+            "prix": "27 500",
+            "variation": "3,77%"
         },
         {
             "symbole": "BNBC",
@@ -94,13 +94,13 @@
         },
         {
             "symbole": "LNBB",
-            "prix": "3 575",
-            "variation": "-2,05%"
+            "prix": "3 650",
+            "variation": "0,00%"
         },
         {
             "symbole": "NEIC",
-            "prix": "1 545",
-            "variation": "-2,52%"
+            "prix": "1 700",
+            "variation": "7,26%"
         },
         {
             "symbole": "NSBC",
@@ -109,8 +109,8 @@
         },
         {
             "symbole": "NTLC",
-            "prix": "11 400",
-            "variation": "3,00%"
+            "prix": "11 150",
+            "variation": "0,00%"
         },
         {
             "symbole": "ONTBF",
@@ -124,8 +124,8 @@
         },
         {
             "symbole": "ORGT",
-            "prix": "2 500",
-            "variation": "0,00%"
+            "prix": "2 625",
+            "variation": "5,00%"
         },
         {
             "symbole": "PALC",
