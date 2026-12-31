@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atelier Pagne</title>
+  <meta name="description" content="Choisissez un modèle, habillez-le de votre pagne et voyez le résultat en 3D avant la couture.">
+  <meta name="theme-color" content="#efeeeb">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <style>
+    body { min-height: 100vh; display: grid; grid-template-rows: auto 1fr auto; }
+    header { padding: 22px clamp(20px, 4vw, 48px); }
+    main { display: grid; align-content: center; gap: 56px; padding: 24px clamp(20px, 6vw, 96px) 56px; max-width: 1180px; margin: 0 auto; width: 100%; }
+    .eyebrow { margin: 0 0 18px; font-size: 12px; letter-spacing: .24em; text-transform: uppercase; color: var(--muted); }
+    h1 { margin: 0; font-weight: 500; font-size: clamp(38px, 6vw, 72px); line-height: 1.04; letter-spacing: -0.025em; max-width: 13ch; }
+    h1 span { color: var(--muted); }
+    .lead { font-size: clamp(17px, 1.6vw, 19px); color: var(--ink-2); max-width: 44ch; margin: 22px 0 32px; }
+    .seam { display: block; width: 120px; height: 1px; margin-top: 28px; background: repeating-linear-gradient(90deg, var(--ink) 0 6px, transparent 6px 11px); clip-path: inset(0 100% 0 0); animation: sew 1.4s .3s var(--ease-out) forwards; }
+    @keyframes sew { to { clip-path: inset(0 0 0 0); } }
+    .cta svg { transition: transform .3s var(--ease-out); }
+    .cta:hover svg { transform: translateX(4px); }
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0; padding: 0; margin: 0; list-style: none; border-top: 1px solid var(--line); }
+    .steps li { padding: 22px 24px 0 0; opacity: 0; transform: translateY(10px); animation: rise .7s var(--ease-out) forwards; }
+    .steps li:nth-child(2) { animation-delay: .1s; } .steps li:nth-child(3) { animation-delay: .2s; }
+    @keyframes rise { to { opacity: 1; transform: none; } }
+    .steps b { display: block; font-weight: 500; font-size: 17px; margin: 8px 0 4px; }
+    .steps p { margin: 0; color: var(--muted); font-size: 15px; }
+    .num { font-size: 13px; color: var(--muted); }
+    .tag { margin-left: 8px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+    .tag--live { color: var(--ink); }
+    footer { padding: 20px; text-align: center; color: var(--faint); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header><a class="wordmark" href="index.html">Atelier Pagne</a></header>
+  <main>
+    <section>
+      <p class="eyebrow">Couture sur mesure</p>
+      <h1>Votre tenue en pagne, <span>avant la première couture.</span></h1>
+      <span class="seam" aria-hidden="true"></span>
+      <p class="lead">Choisissez un modèle, habillez-le de votre pagne — ou d’une photo du vôtre — et regardez le résultat sous tous les angles.</p>
+      <a class="btn btn--primary cta" href="essayage.html">
+        Entrer dans la salle d’essayage
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
+      </a>
+    </section>
+    <ol class="steps">
+      <li><span class="num">01</span><span class="tag tag--live">Disponible</span><b>Choisir un modèle</b><p>Robe, ensemble, boubou, chemise : des coupes prêtes à personnaliser.</p></li>
+      <li><span class="num">02</span><span class="tag tag--live">Disponible</span><b>Choisir le pagne</b><p>Dans le catalogue, ou en photographiant un morceau du vôtre.</p></li>
+      <li><span class="num">03</span><span class="tag tag--live">Disponible</span><b>Essayer et ajuster</b><p>Le mannequin à vos mesures, dans la pose de votre choix.</p></li>
+    </ol>
+  </main>
+  <footer>Atelier Pagne · prototype</footer>
+</body>
+</html>
