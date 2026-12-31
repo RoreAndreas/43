@@ -48,7 +48,7 @@ const ELBOW = curve(K([0.18, 0.2, 0.3, 0.5, 0.7, 0.6, 0.4, 0.25]));
 
 const STYLES = {
   // démarche de la vidéo (mannequin articulé unisexe)
-  unisexe: { arm: 0.5, armOut: 0.08, fore: 0.4, hipYaw: 0.15, hipTilt: 0.06, sway: 0.02, chest: 0.17, lean: 0.06, cross: 0.02, bend: 0.03 },
+  unisexe: { arm: 0.5, armOut: 0.08, fore: 0.4, hipYaw: 0.15, hipTilt: 0.06, sway: 0.02, chest: 0.11, lean: 0.06, cross: 0.02, bend: 0.03 },
   // allure masculine : grand pas, bras amples, bassin stable
   homme: { arm: 0.34, armOut: 0.13, fore: 0.32, hipYaw: 0.08, hipTilt: 0.035, sway: 0.012, chest: 0.12, lean: 0.04, cross: 0 },
   // allure féminine : pas croisés, bassin plus mobile, bras près du corps

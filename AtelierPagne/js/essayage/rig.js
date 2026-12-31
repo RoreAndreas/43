@@ -9,6 +9,7 @@ import { POSES, expandPose } from './poses.js';
 import { OUTFITS, buildOutfit, fabricUniforms } from './garments.js';
 import { hasBake, loadBake } from './dress.js';
 import { proceduralWalk } from './walk.js';
+import { fluidify } from './fluidity.js';
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
@@ -295,6 +296,8 @@ export class Rig {
       }
       return { L, h: new THREE.Vector3(...fr.h) };
     });
+    // fluidité : contre-rotation, chaîne cinétique, inertialisation (haut du corps)
+    fluidify(frames, body, proc ? { counter: 0, chain: 0.6 } : { counter: 0.35, chain: 1 }); // (la marche de l'homme a déjà sa contre-rotation)
     const clip = { name, fps: raw.fps, frames, speed: raw.speed, ground: 0, low: [], adv: [0], total: 0 };
     // Pieds posés : à chaque image, le pied le plus bas touche le sol (hauteur
     // du corps image par image) ; le corps avance de ce que recule le pied
@@ -359,6 +362,8 @@ export class Rig {
     // un peu plus le genou (et la hanche), en douceur d'une image à l'autre.
     const one = (i) => measure.frame(i);
     const extra = { Left: new Float32Array(N), Right: new Float32Array(N) };
+    const toe = { Left: new Float32Array(N), Right: new Float32Array(N) };
+    const lift = (fr, side, a) => fr.L[`${side}Foot`].multiply(_q.setFromAxisAngle(_v2.set(1, 0, 0), -a)); // pointe relevée
     const bend = (fr, side, k) => {
       fr.L[`${side}Leg`].multiply(_q.setFromAxisAngle(_v2.set(1, 0, 0), k));
       fr.L[`${side}UpLeg`].multiply(_q.setFromAxisAngle(_v2.set(1, 0, 0), -k * 0.5));
@@ -368,20 +373,38 @@ export class Rig {
         if (wSup(i, side) > 0.2) continue;
         const other = side === 'Left' ? 'Right' : 'Left';
         let k = 0;
-        // (dégagement modéré : un genou trop plié traverserait une jupe étroite)
+        // d'abord la pointe du pied se relève (cheville), puis, s'il le faut encore,
+        // le genou plie un peu (modérément : il traverserait une jupe étroite)
+        let t = 0;
+        for (let it = 0; it < 8; it++) {
+          const m = one(i);
+          if (m[side][0] - m[other][0] >= 0.02) break;
+          lift(frames[i], side, 0.05); t += 0.05;
+        }
+        if (t) lift(frames[i], side, -t);
+        toe[side][i] = t;
+        if (t) lift(frames[i], side, t);
         for (let it = 0; it < 6; it++) {
           const m = one(i);
           if (m[side][0] - m[other][0] >= 0.012) break;
           bend(frames[i], side, 0.04); k += 0.04;
         }
+        if (t) lift(frames[i], side, -t);
         if (k) bend(frames[i], side, -k); // on remet, puis on applique la version lissée
         extra[side][i] = k;
       }
     }
-    for (const side of ['Left', 'Right']) {
-      const e = extra[side], sm = new Float32Array(N);
+    const smooth = (e) => {
+      const sm = new Float32Array(N);
       for (let i = 0; i < N; i++) { let m = 0; for (let k = -2; k <= 2; k++) m = Math.max(m, e[(i + k + N) % N] * (1 - Math.abs(k) * 0.25)); sm[i] = m; }
-      for (let i = 0; i < N; i++) if (sm[i] > 0) bend(frames[i], side, sm[i]);
+      return sm;
+    };
+    for (const side of ['Left', 'Right']) {
+      const sk = smooth(extra[side]), st = smooth(toe[side]);
+      for (let i = 0; i < N; i++) {
+        if (sk[i] > 0) bend(frames[i], side, sk[i]);
+        if (st[i] > 0) lift(frames[i], side, st[i]);
+      }
     }
     soles = measure();
     for (let i = 0; i < N; i++) {
@@ -393,8 +416,12 @@ export class Rig {
       const sup = Math.min(wl > 0 ? a.Left[0] : Infinity, wr > 0 ? a.Right[0] : Infinity);
       const swing = wl >= 0.5 ? a.Right[0] : a.Left[0];
       clip.low.push(Math.min(sup, swing + 0.01));
-      // avancée : ce que recule le pied d'appui (semelle entière)
-      const step = Math.max(0, wl * (a.Left[1] - b.Left[1]) + wr * (a.Right[1] - b.Right[1]));
+      // avancée : ce que recule le pied verrouillé au sol (semelle entière). C'est le
+      // pied nettement le plus bas s'il y en a un ; sinon (les deux au sol, ou le pied
+      // libre qui frôle) celui qui recule.
+      const hl = (a.Left[0] + b.Left[0]) / 2, hr = (a.Right[0] + b.Right[0]) / 2;
+      const lock = Math.abs(hl - hr) > 0.005 ? (hl < hr ? 'Left' : 'Right') : support[i];
+      const step = Math.max(0, a[lock][1] - b[lock][1]);
       clip.total += step;
       if (i < N - 1) clip.adv.push(clip.total);
     }
